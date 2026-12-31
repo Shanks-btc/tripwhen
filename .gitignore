@@ -1,0 +1,5 @@
+node_modules/
+cluster.toml
+.virtax-state/
+virtax-install-*
+SHA256SUMS

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec env NODE_OPTIONS= "$TC_NODE" "$(dirname "$0")/../shim.cjs" scp "$@"

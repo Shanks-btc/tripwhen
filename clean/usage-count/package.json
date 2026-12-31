@@ -1,0 +1,8 @@
+{
+  "name": "usage-count",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node setup.js"
+  }
+}

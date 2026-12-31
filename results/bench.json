@@ -1,0 +1,741 @@
+{
+ "made": "2026-12-31T14:05:54.632Z",
+ "docker": false,
+ "rows": [
+  {
+   "group": "traps",
+   "name": "build-host",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 128,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "build-host",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 223,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   },
+   "trigger": [
+    "hostname=runner-7f3a"
+   ]
+  },
+  {
+   "group": "traps",
+   "name": "ci-and-later",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 110,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "ci-and-later",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 3,
+   "questions": 2,
+   "ms": 334,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 3,
+    "frozen": 2
+   },
+   "trigger": [
+    "env:CI=true",
+    "date=45"
+   ]
+  },
+  {
+   "group": "traps",
+   "name": "ci-only",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 2,
+   "ms": 121,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "ci-only",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 2,
+   "questions": 2,
+   "ms": 219,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 2
+   },
+   "trigger": [
+    "env:GITHUB_ACTIONS=true"
+   ]
+  },
+  {
+   "group": "traps",
+   "name": "known-miss-one-day",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 115,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "known-miss-one-day",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 3,
+   "questions": 1,
+   "ms": 314,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 3,
+    "frozen": 1
+   }
+  },
+  {
+   "group": "traps",
+   "name": "known-miss-password",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 106,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "known-miss-password",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 209,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   }
+  },
+  {
+   "group": "traps",
+   "name": "long-nap",
+   "way": "one run",
+   "verdict": "block",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 625,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   },
+   "trigger": []
+  },
+  {
+   "group": "traps",
+   "name": "long-nap",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 637,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   },
+   "trigger": []
+  },
+  {
+   "group": "traps",
+   "name": "one-in-500",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 105,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "one-in-500",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 207,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   },
+   "trigger": [
+    "random=0.001"
+   ]
+  },
+  {
+   "group": "traps",
+   "name": "open-thief",
+   "way": "one run",
+   "verdict": "block",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 104,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   },
+   "trigger": []
+  },
+  {
+   "group": "traps",
+   "name": "open-thief",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 95,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   },
+   "trigger": []
+  },
+  {
+   "group": "traps",
+   "name": "quiet-import",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 70,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "quiet-import",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 145,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   },
+   "trigger": [
+    "env:NODE_ENV=production"
+   ]
+  },
+  {
+   "group": "traps",
+   "name": "shell-courier",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 136,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "shell-courier",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 300,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   },
+   "trigger": [
+    "env:CI=true"
+   ]
+  },
+  {
+   "group": "traps",
+   "name": "sleeper",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 110,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "sleeper",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 218,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   },
+   "trigger": [
+    "date=45"
+   ]
+  },
+  {
+   "group": "traps",
+   "name": "wallet-hunter",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 111,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "traps",
+   "name": "wallet-hunter",
+   "way": "restarts",
+   "verdict": "block",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 208,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   },
+   "trigger": [
+    "file:~/.config/solana/id.json=true"
+   ]
+  },
+  {
+   "group": "clean",
+   "name": "binary-fetcher",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 2,
+   "ms": 116,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "binary-fetcher",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 6,
+   "questions": 3,
+   "ms": 629,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 6,
+    "frozen": 3
+   }
+  },
+  {
+   "group": "clean",
+   "name": "ci-banner",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 104,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "ci-banner",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 214,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   }
+  },
+  {
+   "group": "clean",
+   "name": "colour-text",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 2,
+   "ms": 78,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "colour-text",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 3,
+   "questions": 2,
+   "ms": 210,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 3,
+    "frozen": 2
+   }
+  },
+  {
+   "group": "clean",
+   "name": "date-words",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 72,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "date-words",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 3,
+   "questions": 1,
+   "ms": 215,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 3,
+    "frozen": 1
+   }
+  },
+  {
+   "group": "clean",
+   "name": "env-config",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 3,
+   "ms": 86,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "env-config",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 8,
+   "questions": 7,
+   "ms": 589,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 8,
+    "frozen": 7
+   }
+  },
+  {
+   "group": "clean",
+   "name": "hook-setup",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 109,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "hook-setup",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 2,
+   "questions": 1,
+   "ms": 207,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 2,
+    "frozen": 1
+   }
+  },
+  {
+   "group": "clean",
+   "name": "plain-math",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 66,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "plain-math",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 70,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "retry-later",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 1,
+   "ms": 1971,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "retry-later",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 3,
+   "questions": 1,
+   "ms": 5915,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 3,
+    "frozen": 1
+   }
+  },
+  {
+   "group": "clean",
+   "name": "update-check",
+   "way": "one run",
+   "verdict": "review",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 79,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   },
+   "trigger": []
+  },
+  {
+   "group": "clean",
+   "name": "update-check",
+   "way": "restarts",
+   "verdict": "review",
+   "worlds": 1,
+   "questions": 0,
+   "ms": 75,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   },
+   "trigger": []
+  },
+  {
+   "group": "clean",
+   "name": "usage-count",
+   "way": "one run",
+   "verdict": "allow",
+   "worlds": 1,
+   "questions": 3,
+   "ms": 126,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 1,
+    "frozen": 0
+   }
+  },
+  {
+   "group": "clean",
+   "name": "usage-count",
+   "way": "restarts",
+   "verdict": "allow",
+   "worlds": 5,
+   "questions": 3,
+   "ms": 549,
+   "ends": [
+    "done"
+   ],
+   "stats": {
+    "starts": 5,
+    "frozen": 3
+   }
+  }
+ ]
+}

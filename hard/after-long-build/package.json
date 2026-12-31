@@ -1,0 +1,8 @@
+{
+  "name": "after-long-build",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node setup.js"
+  }
+}
