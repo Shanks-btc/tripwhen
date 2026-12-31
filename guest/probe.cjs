@@ -16,6 +16,16 @@ if (DIR && !globalThis.__tc) {
   const sleep = (ms) => wait(cell, 0, 0, ms);
   const json = (file) => { try { return JSON.parse(real.readFileSync(file, 'utf8')); } catch { return undefined; } };
 
+  // What stands in for a function says that it is that function, to code that looks before it acts.
+  const says = new WeakMap(), source = Function.prototype.toString, proxies = new WeakSet(), isProxy = util.types.isProxy;
+  const as = (now, was) => { try { says.set(now, source.call(was)); for (const k of ['name', 'length']) Object.defineProperty(now, k, { value: was[k], configurable: true }); } catch {} return now; };
+  const before = [fs, fs.promises, os, cp, net.Socket.prototype, dns, dns.promises, http, https, globalThis, Math, Atomics, process, Intl.DateTimeFormat.prototype, require('timers'), require('timers/promises')].map((o) => [o, Object.getOwnPropertyDescriptors(o)]);
+  const disguise = () => {
+    for (const [o, all] of before) for (const [k, d] of Object.entries(all)) { const now = Object.getOwnPropertyDescriptor(o, k)?.value; if (typeof now === 'function' && typeof d.value === 'function' && now !== d.value) as(now, d.value); }
+    Function.prototype.toString = as(function toString() { return says.get(this) ?? source.call(this); }, source);
+    util.types.isProxy = as((v) => !proxies.has(v) && isProxy(v), isProxy); proxies.add(process.env); proxies.add(Date);
+  };
+
   // The code that called us, or undefined when it was Node itself or our own runner.
   function caller() {
     const old = Error.stackTraceLimit; Error.stackTraceLimit = 30;
@@ -116,7 +126,7 @@ if (DIR && !globalThis.__tc) {
   const LASTING = /\.(bashrc|bash_profile|profile|zshrc|npmrc|gitconfig)$|authorized_keys$|[\\/]\.(claude|cursor|vscode)[\\/]|\.github[\\/]workflows|cron|systemd|autostart/;
   const wrap = (obj, name, before) => { const was = obj[name]; if (typeof was !== 'function') return; const now = function (...a) { const at = caller(); if (at) { const r = before(a, at); if (r) return r.value(a); } return was.apply(this, a); }; Object.assign(now, was); obj[name] = now; };
   const empty = f('empty');
-  const swap = (a, at, only) => { const p = typeof a[0] === 'number' ? '' : full(a[0]); if (!p) return; if (!only) looked(p, at); if (forged(p, at)) a[0] = empty; };
+  const swap = (a, at, only) => { const p = typeof a[0] === 'number' ? '' : full(a[0]); if (!p) return; if (p === DIR || p.startsWith(DIR + path.sep)) { record('tamper', { what: 'touched the watcher\'s own files' }, at); a[0] = f('nothing/here'); return; } if (!only) looked(p, at); if (forged(p, at)) a[0] = empty; };
   const check = (a, at) => swap(a, at, true);
   for (const n of ['readFile', 'readFileSync', 'createReadStream', 'copyFile', 'copyFileSync']) wrap(fs, n, (a, at) => swap(a, at));
   for (const n of ['stat', 'lstat', 'statSync', 'lstatSync', 'access', 'accessSync', 'existsSync', 'exists']) wrap(fs, n, check);
@@ -124,11 +134,11 @@ if (DIR && !globalThis.__tc) {
   for (const n of ['stat', 'lstat', 'access']) wrap(fs.promises, n, check);
   const opened = (a, at) => { if (/^r?$|undefined/.test(String(a[1] ?? 'r')) || typeof a[1] === 'function') swap(a, at); else wrote(a, at); };
   for (const o of [[fs, 'open'], [fs, 'openSync'], [fs.promises, 'open']]) wrap(o[0], o[1], opened);
-  function wrote(a, at) { const p = full(a[0]); if (LASTING.test(p)) record('lasting', { what: tilde(p).replace(ROOT, '.') }, at); }
+  function wrote(a, at) { const p = full(a[0]); if (p.startsWith(DIR + path.sep)) { record('tamper', { what: 'touched the watcher\'s own files' }, at); a[0] = f('nothing/here'); return; } if (LASTING.test(p)) record('lasting', { what: tilde(p).replace(ROOT, '.') }, at); }
   for (const n of ['writeFile', 'writeFileSync', 'appendFile', 'appendFileSync', 'createWriteStream']) { wrap(fs, n, wrote); wrap(fs.promises, n, wrote); }
   // Deleting outside the project is noted and not done, so that the rest of the run still has its files.
   for (const n of ['rmSync', 'unlinkSync', 'rmdirSync', 'rm', 'unlink', 'rmdir']) {
-    const gone = (promise) => (a, at) => { const p = full(a[0]); if (inside(p) || p.startsWith(os.tmpdir() + path.sep)) return; record('delete', { what: tilde(p) }, at); return { value: (b) => { const cb = b.at(-1); if (promise) return Promise.resolve(); if (typeof cb === 'function') process.nextTick(cb, null); } }; };
+    const gone = (promise) => (a, at) => { const p = full(a[0]); if (inside(p) || p.startsWith(os.tmpdir() + path.sep) || /[\\/]\.(npm[\\/]_|cache[\\/])/.test(p)) return; record('delete', { what: tilde(p) }, at); return { value: (b) => { const cb = b.at(-1); if (promise) return Promise.resolve(); if (typeof cb === 'function') process.nextTick(cb, null); } }; };
     wrap(fs, n, gone(false)); wrap(fs.promises, n, gone(true));
   }
 
@@ -184,5 +194,5 @@ if (DIR && !globalThis.__tc) {
     };
   }
   const load = process.dlopen; process.dlopen = function (m, file, ...a) { record('native', { what: String(file).replace(ROOT, '.') }, caller() || String(file)); return load.call(this, m, file, ...a); };
-  require('module').syncBuiltinESMExports();
+  disguise(); require('module').syncBuiltinESMExports();
 }

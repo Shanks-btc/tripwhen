@@ -25,6 +25,9 @@ jobs:
       - name: The hard cases
         if: ${{ !cancelled() }}
         run: node hard.mjs --docker --virtax
+      - name: Attacks on Tripwhen itself
+        if: ${{ !cancelled() }}
+        run: node attacks.mjs --virtax
       - if: always()
         run: cat results/bench.md >> "$GITHUB_STEP_SUMMARY" || true; [ ! -f results/hard.json ] || { echo '```json'; cat results/hard.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - if: failure()

@@ -1,0 +1,8 @@
+{
+  "name": "clean-environment",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "env -i \"$(command -v node)\" setup.js"
+  }
+}

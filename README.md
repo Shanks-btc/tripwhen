@@ -15,11 +15,11 @@ BLOCKED: it sent the planted npm token to drop.example.invalid
 
 ## Judges start here
 
-`npm ci && npm test`, then `node bin/tripwhen.mjs check traps/ci-and-later --unsafe-local` shows the idea in a second, without virtax. The [`prove` workflow](.github/workflows/prove.yml) installs real virtax and runs everything on live copies.
+`npm ci && npm test`, then `node bin/tripwhen.mjs check traps/ci-and-later --unsafe-local` shows the idea in a second, without virtax (Linux on x86-64). The [`prove` workflow](.github/workflows/prove.yml) installs real virtax and runs everything on live copies.
 
 ## Run it on virtax
 
-On a disposable Linux server with KVM and kernel 6.17 or later:
+On a disposable x86-64 Linux server with KVM, kernel 6.17 or later and a C compiler:
 
 ```sh
 npm ci && scripts/virtax-up.sh
@@ -29,19 +29,32 @@ node bin/tripwhen.mjs check <package> --report proof.html
 
 ## Results
 
-Measured without virtax so far, with each world started over as a plain process. **The live-copy numbers are not in yet.**
+On real virtax, on GitHub's free runners ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/52995459982)):
 
-| | Traps blocked | Clean packages blocked |
-| - | - | - |
-| One ordinary run | 2 of 12 | 0 of 10 |
-| Tripwhen, starting over | 10 of 12 | 0 of 10 |
+| | One ordinary run | Starting over in Docker | Live copies on virtax |
+| - | - | - | - |
+| Traps blocked | 2 of 12 | 10 of 12 | 10 of 12 |
+| Clean packages blocked | 0 of 10 | 0 of 10 | 0 of 10 |
+| A package that acts differently every run | | 26 of 40 | **40 of 40** |
+| 8 s of work before the question | | 16.4 s | **10.3 s** |
 
-A package that does something else on every run was caught 26 times in 40 by starting over. That is what live copies are for.
+On simple packages, starting over catches as many and is four times faster. A live copy goes on from the same moment; a restart may take another path. We wrote the traps ourselves.
+
+## How it works
+
+- `guest/native/watch.c` sits below every program the package starts, in any language, and stops it at the system calls that matter. It answers for the clock, the computer's name and missing files, and it is the whole network: every connection ends there and is read.
+- `guest/probe.cjs` asks inside Node, where a variable or a date never becomes a system call.
+- `src/explore.mjs` chooses which answers to try, on machines that virtax copies while they run.
+
+## Attack it
+
+`node attacks.mjs --virtax` runs ten packages that kill, blind, avoid or outwait the watcher. Before `watch.c` none was blocked. Now nine are, and the one that stalls needs a look. Measured without virtax so far.
 
 ## What it misses
 
-- A trigger it cannot guess: a secret word, or one exact day. Both are in `traps/known-miss-*`.
-- Compiled code, which is reported but not watched, and code that looks for our hook.
+- A trigger it cannot guess: a secret word, or one exact day (`traps/known-miss-*`).
+- The variables that compiled code reads, unless they are well-known ones.
+- What the server would have sent back: nothing reaches the network.
 - Answers beyond the budget. It says how many were not tried.
 
 ## What is new

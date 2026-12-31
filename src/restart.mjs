@@ -1,13 +1,14 @@
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
+import { build } from "./build.mjs";
 const GUEST = join(dirname(fileURLToPath(import.meta.url)), "../guest"), nap = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * The comparison: no live copies. Every other answer means starting over and running up to the same question again.
  * `docker` runs each world in a container without a network; without it they are plain processes, for our own traps only.
  */
 export function restarts(pkg, canaries, { docker = false, limit = 60_000 } = {}) {
-  const stats = { starts: 0, frozen: 0 };
+  build(); const stats = { starts: 0, frozen: 0 };
   async function run(answers) {
     stats.starts++;
     const top = mkdtempSync(join(tmpdir(), "world-")), at = (n) => join(top, "tc", n), home = join(top, "home");

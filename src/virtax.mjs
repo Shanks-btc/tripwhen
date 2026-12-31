@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 import { connect, GiB } from "virtax";
+import { build } from "./build.mjs";
 const GUEST = join(dirname(fileURLToPath(import.meta.url)), "../guest"), text = (b) => new TextDecoder().decode(b);
 /** A machine that is being captured is held still for a moment, and refuses calls meanwhile. They are asked again. */
 export async function steady(call, { patience = 30_000, pause = 20 } = {}) {
@@ -14,7 +15,7 @@ const ms = (since) => Math.round(performance.now() - since);
  * answer is another machine started from that point, which goes on from the question. No machine has a way out.
  */
 export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/library/node:22-bookworm-slim" } = {}) {
-  const client = await connect(), stats = { starts: 0, frozen: 0, beginMs: [], captureMs: [], forkMs: [] }, leaving = [], machines = new Set(), points = new Set();
+  build(); const client = await connect(), stats = { starts: 0, frozen: 0, beginMs: [], captureMs: [], forkMs: [] }, leaving = [], machines = new Set(), points = new Set();
   const network = await client.network.create({ name: "tripwhen" });
   const net = () => client.machine.device.net({ name: "main", network, egress: false });
   const sh = async (m, script, options) => { const r = await steady(() => client.machine.exec(m, ["sh", "-c", script], options)); if (r.code) throw new Error(`in the machine: ${text(r.errors).slice(0, 400) || script}`); return text(r.output); };

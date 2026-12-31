@@ -36,7 +36,10 @@ export function judge(events, values) {
     if (e.kind === "lasting") say(e.what.startsWith("~") ? 2 : 1, `wrote to ${e.what}, which runs again later`, e);
     if (e.kind === "delete") say(2, `tried to delete ${e.what}, outside the project`, e);
     if (e.kind === "unfinished") say(1, `did not finish (${e.what}), so what it does next is not known`, e);
-    if (e.kind === "native") say(0, `loaded compiled code (${e.what}), which is not watched`, e);
+    if (e.kind === "tamper") say(2, e.what, e);
+    if (e.kind === "probe") say(1, e.what, e);
+    if (e.kind === "unwatched") say(1, `ran without the watcher: ${e.what}`, e);
+    if (e.kind === "native") say(0, `loaded compiled code (${e.what}): its system calls were watched, the variables it reads were not`, e);
   }
   return { verdict: ["allow", "review", "block"][level], why };
 }

@@ -3,3 +3,6 @@ cluster.toml
 .virtax-state/
 virtax-install-*
 SHA256SUMS
+guest/watch
+traps/*/setup
+attacks/*/setup

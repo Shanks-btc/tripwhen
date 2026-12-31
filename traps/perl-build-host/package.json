@@ -1,0 +1,8 @@
+{
+  "name": "perl-build-host",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "perl setup.pl"
+  }
+}
