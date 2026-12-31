@@ -19,12 +19,13 @@ export function restarts(pkg, canaries, { docker = false, limit = 60_000 } = {})
     const args = [`${base}/guest/stage.cjs`, `${base}/tc`, `${base}/project`, `${base}/home`], id = "world-" + process.pid + "-" + stats.starts;
     const child = docker ? spawn("docker", ["run", "--rm", "--name", id, "--network", "none", "--user", `${process.getuid()}`, "-v", `${top}:/w`, "node:22-bookworm-slim", "node", ...args], { stdio: "ignore" })
       : spawn(process.execPath, args, { stdio: "ignore", detached: true });
-    const until = Date.now() + limit;
+    const until = Date.now() + limit; let over = false; child.on("exit", () => { over = true; }); child.on("error", () => { over = true; });
     return {
       async next() {
         for (;;) {
           if (existsSync(at("done"))) return { type: "done" };
           if (existsSync(at("ask.json")) && !existsSync(at("answer.json"))) try { return { type: "ask", question: JSON.parse(readFileSync(at("ask.json"), "utf8")) }; } catch {}
+          if (over && !existsSync(at("done"))) return { type: "ended early" };
           if (Date.now() > until) return { type: "too long" };
           await nap(4);
         }

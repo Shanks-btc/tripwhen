@@ -32,6 +32,7 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
       answers[key] = choices[0]; await run.answer(key, choices[0]);
     }
     const events = await run.events(); await run.stop();
+    if (end !== "done") events.push({ kind: "unfinished", what: end });
     const world = { n: worlds.length + 1, changed, answers, end, events, ms: Math.round(performance.now() - started), ...judge(events, values) };
     worlds.push(world); log(world);
     if (world.verdict === "block" && !all) break;

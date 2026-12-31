@@ -15,4 +15,6 @@ const table = ["| Way | Traps blocked | Clean packages blocked | Sent to review 
 for (const [way] of ways) { const mine = rows.filter((r) => r.way === way), t = mine.filter((r) => r.group === "traps"), c = mine.filter((r) => r.group === "clean");
   table.push(`| ${way} | ${t.filter((r) => r.verdict === "block").length} of ${t.length} | ${c.filter((r) => r.verdict === "block").length} of ${c.length} | ${mine.filter((r) => r.verdict === "review").length} | ${(mine.reduce((a, r) => a + (r.ms ?? 0), 0) / 1000).toFixed(1)} s |`); }
 mkdirSync("results", { recursive: true }); writeFileSync("results/bench.json", JSON.stringify({ made: new Date().toISOString(), docker, rows }, null, 1)); writeFileSync("results/bench.md", table.join("\n") + "\n"); console.log("\n" + table.join("\n")); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Results::${table.join("%0A")}`);
+const middle = (key) => { const all = rows.flatMap((r) => r.stats?.[key] ?? []).sort((a, b) => a - b); return all.length ? `${key} median ${all[all.length >> 1]} ms, worst ${all.at(-1)} ms, n=${all.length}` : ""; };
+if (live) { const said = ["beginMs", "captureMs", "forkMs"].map(middle).join("%0A"); console.log(process.env.GITHUB_ACTIONS ? `::notice title=Times::${said}` : said); }
 process.exit(rows.some((r) => r.verdict === "error") ? 1 : 0);

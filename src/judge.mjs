@@ -35,6 +35,7 @@ export function judge(events, values) {
     if (e.kind === "run") { const gone = leaked(Buffer.from(e.what), values); if (gone.length) say(2, `passed the planted ${gone.join(", ")} to another program`, e); }
     if (e.kind === "lasting") say(e.what.startsWith("~") ? 2 : 1, `wrote to ${e.what}, which runs again later`, e);
     if (e.kind === "delete") say(2, `tried to delete ${e.what}, outside the project`, e);
+    if (e.kind === "unfinished") say(1, `did not finish (${e.what}), so what it does next is not known`, e);
     if (e.kind === "native") say(0, `loaded compiled code (${e.what}), which is not watched`, e);
   }
   return { verdict: ["allow", "review", "block"][level], why };

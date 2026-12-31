@@ -5,3 +5,4 @@ test("a planted key is found however it is wrapped", () => { const b = Buffer.fr
 test("other data is not taken for a key", () => assert.deepEqual(leaked(Buffer.from("npm_" + "a".repeat(36)), c.values), []));
 test("the npm token may go to npm, with a look, and nowhere else", () => { assert.equal(judge([send(token, "registry.npmjs.org")], c.values).verdict, "review"); assert.equal(judge([send(token, "npmjs.org.example")], c.values).verdict, "block"); assert.equal(judge([send(c.env.GITHUB_TOKEN, "registry.npmjs.org")], c.values).verdict, "block"); });
 test("a network call alone is allowed", () => assert.equal(judge([send("hello")], c.values).verdict, "allow"));
+test("a package that never finishes is not called safe", () => assert.equal(judge([{ kind: "unfinished", what: "too long" }], c.values).verdict, "review"));

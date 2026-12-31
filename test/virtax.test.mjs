@@ -21,3 +21,8 @@ test("the image is fetched once, and copied for every scan after that", async ()
   for (let i = 0; i < 2; i++) { const b = await virtax(fetchPackage("clean/plain-math"), canaries); try { assert.equal((await explore(b, { values: canaries.values })).verdict, "allow"); } finally { await b.close(); } }
   assert.equal(cluster.server.calls.filter((c) => c.method === "Disk.FromImage").length, 1); await cluster.close();
 });
+test("a machine held still for a capture is asked again, and other refusals are not", async () => {
+  const { steady } = await import("../src/virtax.mjs"), refuse = (phase) => Object.assign(new Error("no"), { failure: { code: "wrong-phase", phase } }); let n = 0;
+  assert.equal(await steady(async () => { if (n++ < 3) throw refuse("paused"); return "in"; }, { pause: 1 }), "in"); assert.equal(n, 4);
+  await assert.rejects(steady(async () => { throw refuse("stopped"); }, { pause: 1 })); await assert.rejects(steady(async () => { throw refuse("paused"); }, { patience: 5, pause: 1 }));
+});
