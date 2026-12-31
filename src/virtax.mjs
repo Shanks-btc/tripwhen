@@ -10,7 +10,15 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
   const network = await client.network.create({ name: "tripwhen" });
   const net = () => client.machine.device.net({ name: "main", network, egress: false });
   const sh = async (m, script, options) => { const r = await client.machine.exec(m, ["sh", "-c", script], options); if (r.code) throw new Error(`in the machine: ${text(r.errors).slice(0, 400) || script}`); return text(r.output); };
-  const make = async (options) => { const a = await client.machine.create(options, { wait: true }); if (!("arrived" in a)) throw new Error(`the machine did not start: ${a.why ?? "something else was asked of it"}`); return a.arrived; };
+  const make = async (options) => { const a = await client.machine.create(options, { wait: true }); if (!("arrived" in a)) throw new Error(`the machine did not start: ${a.why ?? `its command ended, ${JSON.stringify(a.overtaken?.ended ?? {})}`}`); return a.arrived; };
+  // The image is fetched once and copied for each scan: a copy takes no time and no space.
+  async function base() {
+    const kept = (await client.disk.list()).find((d) => d.name === `tripwhen ${image}` && d.ready);
+    return kept ?? client.disk.fromImage(image, { name: `tripwhen ${image}` }, { wait: true });
+  }
+  // The machine's own command waits for the package and then runs it. An image's arguments are added to a command that has
+  // none of its own, so the script is given as one; and what a call starts would end with the call.
+  const COMMAND = { command: ["/bin/sh", "-c"], args: ["while [ ! -e /tc/go ]; do sleep .05; done; node /guest/stage.cjs /tc /project /home/dev >/tc/log 2>&1; exec sleep infinity"] };
   // Only a stopped machine can be removed; its disks go with it.
   const gone = async (m) => { machines.delete(m); await client.machine.stop(m, { wait: true }); await client.machine.remove(m, { disks: "all" }); };
   function on(machine) {
@@ -30,7 +38,7 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
     name: "live copies on virtax", stats,
     async begin() {
       stats.starts++;
-      const machine = await make({ name: "tripwhen", cpus: 1, memory: GiB(1), from: await client.image.oci(image), command: ["sleep", "infinity"], devices: [net()] });
+      const machine = await make({ name: "tripwhen", cpus: 1, memory: GiB(1), from: await client.image.oci(await client.disk.copy(await base(), {}, { wait: true })), ...COMMAND, devices: [net()] });
       const run = on(machine);
       const tar = execFileSync("tar", ["-czf", "-", "-C", dirname(pkg.root), "project", "-C", dirname(GUEST), "guest"], { maxBuffer: 2 ** 30 });
       await sh(machine, "mkdir -p /tc /home/dev"); await client.machine.fs.write(machine, "/tc/in.tgz", tar);
@@ -38,7 +46,7 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
       for (const [file, body] of Object.entries(canaries.home)) { await sh(machine, `mkdir -p "/home/dev/${dirname(file)}"`); await client.machine.fs.write(machine, `/home/dev/${file}`, body); }
       await client.machine.fs.write(machine, "/tc/canaries.json", JSON.stringify({ env: canaries.env, files: Object.keys(canaries.home).map((f) => `/home/dev/${f}`) }));
       await client.machine.fs.write(machine, "/tc/plan.json", JSON.stringify({ ...pkg, canaries }));
-      await sh(machine, "setsid node /guest/stage.cjs /tc /project /home/dev >/tc/log 2>&1 </dev/null &");
+      await sh(machine, ": > /tc/go");
       return run;
     },
     async thaw(point, key, value) {

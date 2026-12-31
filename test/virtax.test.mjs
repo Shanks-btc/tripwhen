@@ -12,6 +12,12 @@ test("a question freezes the machine, and the other answer starts a copy with no
   const b = await virtax(fetchPackage("traps/ci-only"), canaries);
   try { const r = await explore(b, { values: canaries.values }); assert.equal(r.verdict, "block"); assert.equal(r.hidden, true); assert.deepEqual([b.stats.starts, b.stats.frozen], [2, 1]); } finally { await b.close(); }
   const names = cluster.server.calls.map((c) => c.method); assert.equal(names.filter((n) => n === "Machine.Remove").length, 2); for (const n of ["Machine.Capture", "Machine.Create", "Machine.Remove"]) assert.ok(names.includes(n), `${n} in ${[...new Set(names)]}`);
-  const made = cluster.server.calls.filter((c) => c.method === "Machine.Create"); assert.equal(made.length, 2); for (const m of made) assert.equal(m.request.devices[0].net.egress.everything, false);
+  const made = cluster.server.calls.filter((c) => c.method === "Machine.Create"); assert.equal(made.length, 2); const run = made[0].request.start.oci.inside.run; assert.ok(run.command.length && run.args.length, "an image adds its own arguments to a command without any");
+  for (const m of made) assert.equal(m.request.devices[0].net.egress.everything, false);
   await cluster.close();
+});
+test("the image is fetched once, and copied for every scan after that", async () => {
+  const cluster = await control({ exec: (e) => ({ code: 0, output: e.command[2].startsWith("n=0; while") ? "done\n" : "" }) }), canaries = plant();
+  for (let i = 0; i < 2; i++) { const b = await virtax(fetchPackage("clean/plain-math"), canaries); try { assert.equal((await explore(b, { values: canaries.values })).verdict, "allow"); } finally { await b.close(); } }
+  assert.equal(cluster.server.calls.filter((c) => c.method === "Disk.FromImage").length, 1); await cluster.close();
 });

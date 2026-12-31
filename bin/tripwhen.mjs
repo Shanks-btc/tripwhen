@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process"; import { writeFileSync } from "node:fs"; import { parseArgs } from "node:util";
-import { plant } from "../src/canaries.mjs"; import { explore } from "../src/explore.mjs"; import { fetchPackage } from "../src/package.mjs"; import { report, words } from "../src/report.mjs";
+import { plant } from "../src/canaries.mjs"; import { explore } from "../src/explore.mjs"; import { fetchPackage } from "../src/package.mjs"; import { tell } from "../src/tell.mjs"; import { report, words } from "../src/report.mjs";
 const help = `tripwhen check <package>      try a package in many worlds before you trust it
 tripwhen install <package>    check it, then install it here if it is allowed
 
@@ -28,5 +28,5 @@ try {
   if (r.hidden) say(`Only when ${caught.changed.map(words).join(", and ")}`);
   if (r.verdict === "allow" && r.untried) say(`${r.untried} answers were not tried: raise --worlds for a fuller search`);
   if (command === "install" && code === 0) execFileSync("npm", ["install", `${pkg.name}@${pkg.version}`], { stdio: "inherit" });
-} catch (e) { console.error("failed:", e.message); code = 3; } finally { await backend?.close().catch(() => {}); }
+} catch (e) { console.error("failed:", e.message); tell(spec, e); code = 3; } finally { await backend?.close().catch(() => {}); }
 process.exit(code);
