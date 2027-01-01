@@ -2,6 +2,8 @@
 
 **Catches npm packages that behave in your sandbox and steal on your build server.**
 
+**[See a real scan replayed: tripwhen.vercel.app](https://tripwhen.vercel.app)**
+
 Malware looks around before it acts: is this CI, what is the date, what is this computer called? Tripwhen freezes the running [virtax](https://github.com/boxd-sh/virtax) machine at that question, copies it, and gives each copy another answer. The package shows us its own trigger.
 
 ```console

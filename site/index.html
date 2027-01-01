@@ -46,8 +46,8 @@ h1{font-size:clamp(38px,4.5vw,62px);line-height:1.02;letter-spacing:-.035em}
 .scene{position:relative;aspect-ratio:5/4;margin-right:calc(-1*max(0px,(100vw - 1240px)/2 - 20px));max-width:900px}
 .scene img{position:absolute;inset:0;width:100%;height:100%;display:block}
 .scene .after{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
-.beam{position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:var(--red)}
-.beam::before{content:"";position:absolute;inset:0 2px 0 auto;width:110px;background:linear-gradient(to left,#cf1f0c38,#cf1f0c00)}
+.beam{position:absolute;inset:0;overflow:clip;pointer-events:none}
+.beam::before{content:"";position:absolute;inset:0 auto 0 calc(var(--x) - 110px);width:110px;background:linear-gradient(to left,#cf1f0c38,#cf1f0c00);border-right:2px solid var(--red)}
 .beam.off{opacity:0;transition:opacity .5s}
 .pin{position:absolute;transform:translate(-50%,-100%);background:var(--sheet);border:1px solid #b9c1c5;border-radius:6px;padding:6px 11px 7px;font-size:15px;line-height:1.25;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .25s}
 .pin.on{opacity:1}.pin small{display:block;font-size:14px;font-weight:500;color:var(--green)}
