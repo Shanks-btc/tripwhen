@@ -1,0 +1,32 @@
+# Type the names of packages and get a verdict on each, from live copies on a real virtax. Nothing to install.
+name: check
+on:
+  workflow_dispatch:
+    inputs:
+      packages: { description: "npm packages, with a space between them", required: true, default: "express esbuild traps/ci-and-later" }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run -s build
+      - name: Install virtax
+        run: scripts/virtax-up.sh
+      - name: Check
+        env: { PACKAGES: "${{ inputs.packages }}" }
+        run: |
+          mkdir -p reports; worst=0; read -ra all <<< "$PACKAGES"
+          for p in "${all[@]}"; do
+            code=0; f="reports/$(tr -c 'A-Za-z0-9.\n-' _ <<< "$p").html"
+            node bin/tripwhen.mjs check "$p" --report "$f" | tee out.txt || code=${PIPESTATUS[0]}
+            { echo "### $p"; echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=$(tr -dc 'A-Za-z0-9@/._ -' <<< "$p")::$(grep -E '^(ALLOWED|BLOCKED|NEEDS)' out.txt || echo "failed, $code"), $(grep -c '^  world' out.txt) worlds"
+            [ "$code" -lt 3 ] || worst=1
+          done; exit $worst
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: reports, path: reports/ }
