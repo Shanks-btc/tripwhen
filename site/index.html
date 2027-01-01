@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tripwhen</title>
 <meta name="claude:search" content="Landing page for Tripwhen, a command-line tool that catches npm packages which behave in a sandbox and steal on a build server. Shows a sweep over five identical cardboard boxes, a replay of a recorded scan, measured results, limits and how to run it.">
-<meta name="description" content="Catches npm packages that behave in your sandbox and steal on your build server.">
+<meta name="description" content="Tripwhen catches npm packages that stay quiet in a test sandbox and steal keys on your build server.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M5 12h18v12H5z' fill='%23c9a274'/%3E%3Cpath d='M5 12h18v4H5z' fill='%23cf1f0c'/%3E%3Cpath d='M5 12 1 6h9l4 6zM23 12l4-6h-9l-4 6z' fill='%2314181b'/%3E%3C/svg%3E">
 <link rel="preload" href="sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -39,10 +39,13 @@ nav{position:relative;z-index:3;display:flex;align-items:center;gap:30px;padding
 .logo svg{width:28px;height:28px}
 nav a.l{text-decoration:none;font-weight:500;font-size:16px;padding-block:10px}nav a.l:hover{text-decoration:underline}
 nav .btn{min-height:44px}
+@media(min-width:961px){.scene{width:min(100%,max(500px,(100vh - 150px)*1.25));justify-self:end}}
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:center;padding-block:12px 40px}
 .say{position:relative;z-index:2}
-h1{font-size:clamp(38px,4.5vw,62px);line-height:1.02;letter-spacing:-.035em}
-.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+h1{font-size:clamp(36px,4.1vw,58px);line-height:1.02;letter-spacing:-.035em}
+.say .lead{font-size:18px;line-height:1.5;margin-top:14px}.say .lead+.lead{margin-top:10px}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.why{list-style:none;margin:24px 0 0;padding:16px 0 0;border-top:1px solid #b9c1c5;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;font-size:15px;line-height:1.45;color:var(--soft)}.why b{color:var(--ink);font-weight:600}
 .scene{position:relative;aspect-ratio:5/4;margin-right:calc(-1*max(0px,(100vw - 1240px)/2 - 20px));max-width:900px}
 .scene img{position:absolute;inset:0;width:100%;height:100%;display:block}
 .scene .after{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
@@ -55,7 +58,7 @@ h1{font-size:clamp(38px,4.5vw,62px);line-height:1.02;letter-spacing:-.035em}
 .note{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;position:absolute;left:2%;bottom:1%;width:58%;font-size:15px;color:var(--soft);line-height:1.4}
 .again{background:none;border:0;padding:0;min-height:44px;font:600 15px "Instrument Sans",system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:var(--ink)}
 @media(max-width:960px){.hero{grid-template-columns:minmax(0,1fr);padding-top:24px}.scene{margin:18px auto 0;width:100%;max-width:720px;margin-bottom:64px}.note{left:0;width:100%;bottom:-56px}h1{font-size:clamp(38px,8vw,60px)}}
-@media(min-width:961px) and (max-width:1279px){.note{bottom:-38px;width:80%}.hero{padding-bottom:60px}}
+@media(min-width:961px) and (max-width:1379px){.note{bottom:-38px;width:80%}.hero{padding-bottom:60px}}
 @media(max-width:720px){nav a.l{display:none}}
 @media(max-width:560px){.pin{font-size:13px;padding:4px 7px 5px;border-radius:5px}.pin small{font-size:13px}.pin.bad{left:50%!important;top:92%!important}.scene{width:calc(100% + 24px);margin-inline:-12px;margin-bottom:84px}.note{bottom:-84px;padding-inline:12px}.acts .btn{flex:1 1 auto}}
 </style>
@@ -68,9 +71,11 @@ h1{font-size:clamp(38px,4.5vw,62px);line-height:1.02;letter-spacing:-.035em}
 </nav>
 <div class="hero">
 <div class="say">
-<h1>It behaves in your sandbox. It steals on your build server.</h1>
-<p class="lead">Tripwhen catches npm packages that hide. It freezes the running machine when the package asks where it is, copies it, and gives each copy a different answer. The thief opens itself.</p>
+<h1>Catch the npm package that only steals on your build server</h1>
+<p class="lead">Some malicious packages check where they are before they act. In a test sandbox they stay quiet. On your build server they take your keys.</p>
+<p class="lead">Tripwhen installs the package in a live virtax machine. When it checks the date, the computer or the build settings, we freeze the machine, copy it, and give each copy a different answer. If one copy steals, the install is blocked and you see what set it off.</p>
 <div class="acts"><a class="btn" href="#replay">Replay a real scan</a><a class="btn plain" href="#try">Try it yourself</a></div>
+<ul class="why"><li><b>40 of 40</b> scans caught a thief that changes on every run. Docker restarts caught 24.</li><li><b>Any language.</b> It watches from below, at the Linux system-call level.</li></ul>
 </div>
 <div class="scene" id="scene" style="--x:0%">
 <img src="closed.webp" alt="Five identical sealed cardboard boxes, standing for five copies of one npm package." width="1700" height="1360">
