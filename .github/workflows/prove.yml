@@ -1,6 +1,6 @@
 # Installs real virtax on a free runner, then runs every trap and clean package on it. Results are kept with the run.
 name: prove
-on: { push: { paths-ignore: ['**.md', 'docs/**'] }, workflow_dispatch: }
+on: { push: { paths-ignore: ['**.md', 'docs/**', 'site/**', 'vercel.json'] }, workflow_dispatch: }
 permissions: { contents: read }
 jobs:
   prove:

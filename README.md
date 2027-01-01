@@ -29,16 +29,16 @@ node bin/tripwhen.mjs check <package> --report proof.html
 
 ## Results
 
-On real virtax, on GitHub's free runners ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/53154185287)):
+On real virtax, on GitHub's free runners ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160340103)):
 
 | | One ordinary run | Starting over in Docker | Live copies on virtax |
 | - | - | - | - |
 | Traps blocked | 2 of 16 | 14 of 16 | 14 of 16 |
 | Clean packages blocked | 0 of 10 | 0 of 10 | 0 of 10 |
-| A package that acts differently every run | | 20 of 40 | **40 of 40** |
-| 8 s of work before the question | | 16.6 s | **12.3 s** |
+| A package that acts differently every run | | 24 of 40 | **40 of 40** |
+| 8 s of work before the question | | 16.7 s | **11.8 s** |
 
-On simple packages, starting over catches as many and is four times faster: a copy takes 1.1 s to freeze and 0.3 s to start. A live copy goes on from the same moment; a restart may take another path. Each got four tries a package; starting over would catch more with more. We wrote the traps ourselves.
+On simple packages, starting over catches as many and is four times faster: a copy takes 0.4 s to freeze and 0.3 s to start. A live copy goes on from the same moment; a restart may take another path. Each got four tries a package; starting over would catch more with more. We wrote the traps ourselves.
 
 Real packages, by name ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160344533)): chalk, express, axios, husky, core-js, sharp and bcrypt are allowed. esbuild needs a look: on an unusual system it fetches with the npm token. It took 5 s for axios and 91 s for esbuild, which asks 790 questions.
 
