@@ -1,27 +1,66 @@
 # Tripwhen
 
-**Catches npm packages that behave in your sandbox and steal on your build server.**
+**Catch the npm package that only steals on your build server.**
 
-**[See a real scan replayed: tripwhen.vercel.app](https://tripwhen.vercel.app)**
+Some malicious packages check where they are before they act. In a test sandbox they stay quiet. On your build server they take your keys. Tripwhen freezes the running machine at the moment a package checks, copies it, and gives each copy a different answer. The thief shows itself, and you see what set it off.
 
-Malware looks around before it acts: is this CI, what is the date, what is this computer called? Tripwhen freezes the running [virtax](https://github.com/boxd-sh/virtax) machine at that question, copies it, and gives each copy another answer. The package shows us its own trigger.
+**[Open it live](https://tripwhen.vercel.app)**, a replay of a real scan, no sign-in. [See that scan run on real virtax](https://github.com/Shanks-btc/tripwhen/actions/runs/53160344533).
 
-```console
-$ tripwhen check traps/ci-and-later
-  world 1   allow   an ordinary laptop
-  world 2   allow   CI is "true"
-  world 3   block   CI is "true", and the date is 45 days ahead
+![Five live copies of one package. Four behaved. The one told it was on a build server, 45 days ahead, stole the npm token](docs/five-copies.png)
 
-BLOCKED: it sent the planted npm token to drop.example.invalid
-```
+- **It finds what hides.** On a package that acts differently every run, live copies caught it 40 times out of 40. Starting over in Docker caught it 24.
+- **It names the trigger.** Not only "blocked", but "only when CI is true, and the date is 45 days ahead".
+- **It works below any language.** Our own watcher, in C, sits under every program the package starts.
+- **Nothing gets out.** The keys are fake, and every connection ends inside the machine.
 
 ## Judges start here
 
-`npm ci && npm test`, then `node bin/tripwhen.mjs check traps/ci-and-later --unsafe-local` shows the idea in a second, without virtax (Linux on x86-64). [`docs/example.html`](docs/example.html) is the proof it writes. The [`prove` workflow](.github/workflows/prove.yml) installs real virtax and runs everything on live copies. In a fork, **Actions → check → Run workflow** gives a verdict on any npm package by name, on real virtax.
+| Try this | What you will see | Time |
+| - | - | - |
+| Open the [live page](https://tripwhen.vercel.app) and move your mouse across the boxes | One package in five copies. Four stay shut, one opens and a key falls out | 10 seconds |
+| Press **Replay** on that page | The scan, step by step: two questions, five copies, one thief | 15 seconds |
+| Open the [check run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160344533) | Real packages and our test thieves, judged on real virtax | 1 minute |
+| Run the three commands in [How to run it](#how-to-run-it) | A thief caught on your own Linux machine, without virtax | 1 minute |
+| Fork it, then **Actions → check → Run workflow** | Type any npm package and get a verdict from live copies on real virtax | a few minutes |
 
-## Run it on virtax
+## What it does
 
-On a disposable x86-64 Linux server with KVM, kernel 6.17 or later and a C compiler:
+1. Takes an npm package and **plants fake keys** around it: npm, GitHub, AWS and SSH.
+2. Installs and loads it in a virtax machine with **no way out**.
+3. Waits for it to **ask about its surroundings**: the date, the computer's name, a build variable, a file, a random number.
+4. **Freezes the machine at that question**, copies it, and gives each copy another answer.
+5. Watches what every copy does, then says **allowed**, **needs a look** or **blocked**, with the trigger.
+
+`tripwhen install <package>` does the same, and installs it only if it is allowed.
+
+![The scan as a tree. It splits at "is this a build server" and again at the date. One path of five turns red](docs/two-endings.png)
+
+## How to run it
+
+**In a minute, without virtax.** Linux on x86-64, Node 22 or later, and a C compiler. This mode starts over for each answer, and is only for our own harmless test thieves:
+
+```sh
+git clone https://github.com/Shanks-btc/tripwhen
+cd tripwhen && npm ci
+node bin/tripwhen.mjs check traps/shell-later --unsafe-local
+```
+
+```console
+  world 1   allow   an ordinary laptop
+  world 2   allow   CI is "true"
+  world 3   allow   the date is 45 days ahead
+  world 4   allow   the date is 400 days ahead
+  world 5   block   CI is "true", and the date is 45 days ahead
+
+BLOCKED: it read ~/.npmrc, then contacted 203.0.113.9; it sent the planted npm token to 203.0.113.9
+Only when CI is "true", and the date is 45 days ahead
+```
+
+`npm test` runs the 11 tests.
+
+### Run it on virtax
+
+The real thing, for any package. Use a **disposable** x86-64 Linux server with KVM and kernel 6.17 or later, because the script changes its SSH and firewall settings:
 
 ```sh
 npm ci && scripts/virtax-up.sh
@@ -29,38 +68,79 @@ export VIRTAX_API=<address it prints> VIRTAX_API_KEY=$(cat .virtax-state/api-key
 node bin/tripwhen.mjs check <package> --report proof.html
 ```
 
-## Results
+## What is new
 
-On real virtax, on GitHub's free runners ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160340103)):
+Sandboxes that run an npm package once and watch it already exist. A package that checks first can pass them. What is new here:
+
+- **Live copies of the moment of doubt.** One running install goes on in several worlds from the same instant, with its memory and half-finished work.
+- **The trigger, as the result.** You learn what the package was waiting for.
+- **A watcher that holds the question.** It stops a program at the system call, in any language, until an answer has been chosen.
+
+All of it was made during the virtax Holiday Hackathon, on the virtax SDK.
+
+## Why this needs virtax
+
+| Part of virtax | What it does here |
+| - | - |
+| Capturing a running machine as a point | Holds the exact moment of the question: memory, open files, half-finished work |
+| Starting machines from a point | Each answer is another machine that goes on from there, not a new run |
+| A machine of its own for every copy | A bad package has a whole computer to break, and it is thrown away |
+| A network with no way out | Nothing the package sends can leave, in any copy |
+| Copying disks | The Node image is fetched once, then copied for each scan |
+
+**What we learned**
+
+- A capture is agreed on before it is taken. We answered the package too early, and live copies fell from 40 to 31 of 40. Now we wait, and every copy must prove that it is still at the question.
+- A new machine does not take "no way out" over from its point. Each copy has to be closed again.
+- A machine refuses calls while it is being captured. We ask again until it answers.
+
+## Cases you can try
+
+| Package | Answer | What it shows |
+| - | - | - |
+| [`traps/ci-and-later`](traps/ci-and-later) | **Blocked** | Steals only on a build server, and only after a date |
+| [`traps/shell-later`](traps/shell-later) | **Blocked** | The same trick through a shell script and Perl, with no JavaScript to watch |
+| [`traps/compiled-ci`](traps/compiled-ci) | **Blocked** | A compiled program that looks for GitHub Actions |
+| [`attacks/under-the-hook`](attacks/under-the-hook) | **Blocked** | Goes around our hook in Node. The watcher below still sees it |
+| [`clean/update-check`](clean/update-check) | **Needs a look** | Harmless, but it reads the npm settings and calls npm, so a person should decide |
+| [`traps/known-miss-password`](traps/known-miss-password) | **Allowed**, wrongly | Waits for a secret word. We cannot guess it, and we left it in |
+
+## Measured, not guessed
+
+On real virtax, on GitHub's free runners ([the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160340103)):
 
 | | One ordinary run | Starting over in Docker | Live copies on virtax |
 | - | - | - | - |
-| Traps blocked | 2 of 16 | 14 of 16 | 14 of 16 |
+| Test thieves blocked | 2 of 16 | 14 of 16 | 14 of 16 |
 | Clean packages blocked | 0 of 10 | 0 of 10 | 0 of 10 |
 | A package that acts differently every run | | 24 of 40 | **40 of 40** |
-| 8 s of work before the question | | 16.7 s | **11.8 s** |
+| 8 seconds of work before the question | | 16.7 s | **11.8 s** |
+| Time for all 26 packages | 10.6 s | **28.3 s** | 109.7 s |
 
-On simple packages, starting over catches as many and is four times faster: a copy takes 0.4 s to freeze and 0.3 s to start. A live copy goes on from the same moment; a restart may take another path. Each got four tries a package; starting over would catch more with more. We wrote the traps ourselves.
+On simple packages Docker catches as many and is about four times faster. Each way got four tries a package, and Docker would catch more with more. We wrote the thieves ourselves.
 
-Real packages, by name ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160344533)): chalk, express, axios, husky, core-js, sharp and bcrypt are allowed. esbuild needs a look: on an unusual system it fetches with the npm token. It took 5 s for axios and 91 s for esbuild, which asks 790 questions.
+Real packages ([the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160344533)): chalk, express, axios, husky, core-js, sharp and bcrypt are **allowed**. esbuild **needs a look**: told it is on Windows or a Mac, it contacts npm with the npm token.
 
-## How it works
+## We attacked it
 
-- `guest/native/watch.c` sits below every program the package starts, in any language, and stops it at the system calls that matter. It answers for the clock, the computer's name and missing files, and it is the whole network: every connection ends there and is read.
-- `guest/probe.cjs` asks inside Node, where a variable or a date never becomes a system call.
-- `src/explore.mjs` chooses which answers to try, on machines that virtax copies while they run.
-
-## Attack it
-
-`node attacks.mjs --virtax` runs ten packages that kill, blind, avoid or outwait the watcher. Before `watch.c` none was blocked. Now nine are, on virtax too, and the one that stalls needs a look.
+`node attacks.mjs --virtax` runs [ten packages](attacks) that kill, blind, avoid or outwait the watcher. Before the watcher, none was blocked. Now **nine are blocked**, and the one that stalls is sent for review.
 
 ## What it misses
 
-- A trigger it cannot guess: a secret word, or one exact day (`traps/known-miss-*`).
-- The variables that compiled code reads, unless they are well-known ones.
-- What the server would have sent back: nothing reaches the network.
-- Answers beyond the budget. It says how many were not tried.
+- A trigger it cannot guess: a secret word, or one exact day.
+- Unusual variables read by compiled code. It knows the common ones.
+- What the thief's server would have sent back, because nothing reaches the network.
+- Answers past its budget, 24 copies by default. It says how many were not tried.
 
-## What is new
+Allowed means not caught. It does not mean proven safe.
 
-Everything here was made during the virtax holiday hackathon. It uses the virtax SDK. The keys are fake, the traps are harmless, and nothing leaves the machine.
+## Where things are
+
+| File | Its job |
+| - | - |
+| [`guest/native/watch.c`](guest/native/watch.c) | The watcher: ptrace and seccomp, below every program |
+| [`guest/probe.cjs`](guest/probe.cjs) | Asks inside Node, where a date never becomes a system call |
+| [`src/explore.mjs`](src/explore.mjs) | Chooses which answers to try next |
+| [`src/virtax.mjs`](src/virtax.mjs) | Freezes and copies the machines |
+| [`src/judge.mjs`](src/judge.mjs) | Turns what happened into a verdict |
+| [`docs/example.html`](docs/example.html) | The proof page a scan writes |
