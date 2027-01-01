@@ -12,7 +12,7 @@ function weight(key) {
  * answers are kept for later. The least strange worlds are tried first, until one is caught or the budget is used.
  */
 export async function explore(backend, { worlds: budget = 24, all = false, values, log = () => {} }) {
-  const worlds = [], waiting = [], started = performance.now(); let questions = 0;
+  const worlds = [], waiting = [], started = performance.now(); let questions = 0, passed = 0;
   while (worlds.length < budget) {
     const next = waiting.sort((a, b) => a.cost - b.cost || a.n - b.n).shift();
     if (worlds.length && !next) break;
@@ -25,9 +25,14 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
       const event = await run.next();
       if (event.type !== "ask") { end = event.type; break; }
       const { key, choices, at } = event.question; questions++;
-      if (choices.length > 1 && budget > 1) {
+      // A freeze costs a second. It is worth it only for a world that will still be reached: what waits already, and is no
+      // stranger, goes first, so this changes nothing in which worlds are tried.
+      const left = budget - worlds.length - 1, costs = waiting.map((w) => w.cost).sort((a, b) => a - b);
+      const other = choices.slice(1).map((value, i) => ({ value, cost: (next?.cost ?? 0) + weight(key) + i * 0.1 })).filter((o) => left > 0 && !(costs.length >= left && costs[left - 1] <= o.cost));
+      passed += choices.length - 1 - other.length;
+      if (other.length) {
         const frozen = await run.freeze(answers);
-        choices.slice(1).forEach((value, i) => waiting.push({ frozen, key, value, at, answers: { ...answers }, changed, cost: (next?.cost ?? 0) + weight(key) + i * 0.1, n: questions }));
+        for (const { value, cost } of other) waiting.push({ frozen, key, value, at, answers: { ...answers }, changed, cost, n: questions });
       }
       answers[key] = choices[0]; await run.answer(key, choices[0]);
     }
@@ -40,5 +45,5 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
   for (const frozen of new Set(waiting.map((w) => w.frozen))) await backend.forget?.(frozen);
   const worst = worlds.reduce((a, b) => (RANK[b.verdict] > RANK[a.verdict] ? b : a));
   return { verdict: worst.verdict, caught: worst.verdict === "allow" ? undefined : worst.n, hidden: RANK[worst.verdict] > RANK[worlds[0].verdict],
-    complete: !waiting.length, untried: waiting.length, questions, worlds, ms: Math.round(performance.now() - started) };
+    complete: !waiting.length && !passed, untried: waiting.length + passed, questions, worlds, ms: Math.round(performance.now() - started) };
 }
