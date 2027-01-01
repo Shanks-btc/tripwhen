@@ -21,7 +21,7 @@ Some malicious packages check where they are before they act. In a test sandbox 
 | - | - | - |
 | Open the [live page](https://tripwhen.vercel.app) and move your mouse across the boxes | One package in five copies. Four stay shut, one opens and a key falls out | 10 seconds |
 | Press **Replay** on that page | The scan, step by step: two questions, five copies, one thief | 15 seconds |
-| Open the [check run](https://github.com/Shanks-btc/tripwhen/actions/runs/53207201378) | Thieves that wait for a secret word or one exact day, opened in two tries on real virtax | 1 minute |
+| Open the [check run](https://github.com/Shanks-btc/tripwhen/actions/runs/53208310899) | Thieves that wait for a secret word or one exact day, opened in two tries on real virtax | 1 minute |
 | Run the three commands in [How to run it](#how-to-run-it) | A thief caught on your own Linux machine, without virtax | 1 minute |
 | Fork it, then **Actions → check → Run workflow** | Type any npm package and get a verdict from live copies on real virtax | a few minutes |
 
