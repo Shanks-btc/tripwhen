@@ -5,17 +5,187 @@
    "name": "shuffled",
    "way": "restarts",
    "tries": 40,
-   "caught": 26,
-   "worlds": 138,
-   "ms": 15706
+   "caught": 23,
+   "errors": 0,
+   "worlds": 150,
+   "ms": 23493,
+   "stats": [
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 3,
+     "frozen": 2
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    },
+    {
+     "starts": 4,
+     "frozen": 3
+    }
+   ]
   },
   {
    "name": "after-long-build",
    "way": "restarts",
    "tries": 1,
    "caught": 1,
+   "errors": 0,
    "worlds": 2,
-   "ms": 16260
+   "ms": 16345,
+   "stats": [
+    {
+     "starts": 2,
+     "frozen": 1
+    }
+   ]
   }
  ]
 }
