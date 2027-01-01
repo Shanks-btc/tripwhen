@@ -15,7 +15,7 @@ BLOCKED: it sent the planted npm token to drop.example.invalid
 
 ## Judges start here
 
-`npm ci && npm test`, then `node bin/tripwhen.mjs check traps/ci-and-later --unsafe-local` shows the idea in a second, without virtax (Linux on x86-64). The [`prove` workflow](.github/workflows/prove.yml) installs real virtax and runs everything on live copies.
+`npm ci && npm test`, then `node bin/tripwhen.mjs check traps/ci-and-later --unsafe-local` shows the idea in a second, without virtax (Linux on x86-64). [`docs/example.html`](docs/example.html) is the proof it writes. The [`prove` workflow](.github/workflows/prove.yml) installs real virtax and runs everything on live copies.
 
 ## Run it on virtax
 
@@ -29,16 +29,16 @@ node bin/tripwhen.mjs check <package> --report proof.html
 
 ## Results
 
-On real virtax, on GitHub's free runners ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/52995459982)):
+On real virtax, on GitHub's free runners ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/53154185287)):
 
 | | One ordinary run | Starting over in Docker | Live copies on virtax |
 | - | - | - | - |
-| Traps blocked | 2 of 12 | 10 of 12 | 10 of 12 |
+| Traps blocked | 2 of 16 | 14 of 16 | 14 of 16 |
 | Clean packages blocked | 0 of 10 | 0 of 10 | 0 of 10 |
-| A package that acts differently every run | | 26 of 40 | **40 of 40** |
-| 8 s of work before the question | | 16.4 s | **10.3 s** |
+| A package that acts differently every run | | 20 of 40 | **40 of 40** |
+| 8 s of work before the question | | 16.6 s | **12.3 s** |
 
-On simple packages, starting over catches as many and is four times faster. A live copy goes on from the same moment; a restart may take another path. We wrote the traps ourselves.
+On simple packages, starting over catches as many and is four times faster: a copy takes 1.1 s to freeze and 0.3 s to start. A live copy goes on from the same moment; a restart may take another path. Each got four tries a package; starting over would catch more with more. We wrote the traps ourselves.
 
 ## How it works
 
@@ -48,7 +48,7 @@ On simple packages, starting over catches as many and is four times faster. A li
 
 ## Attack it
 
-`node attacks.mjs --virtax` runs ten packages that kill, blind, avoid or outwait the watcher. Before `watch.c` none was blocked. Now nine are, and the one that stalls needs a look. Measured without virtax so far.
+`node attacks.mjs --virtax` runs ten packages that kill, blind, avoid or outwait the watcher. Before `watch.c` none was blocked. Now nine are, on virtax too, and the one that stalls needs a look.
 
 ## What it misses
 
