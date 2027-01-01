@@ -9,7 +9,7 @@ Some malicious packages check where they are before they act. In a test sandbox 
 ![Five live copies of one package. Four behaved. The one told it was on a build server, 45 days ahead, stole the npm token](docs/five-copies.png)
 
 - **It reads the thief's own password.** A thief that waits for a secret word must compare something with it. We watch that comparison, go back to the frozen moment, and give it the word.
-- **It finds what hides.** On a package that acts differently every run, live copies caught it 40 times out of 40. Starting over in Docker caught it 20.
+- **It finds what hides.** On a package that acts differently every run, live copies caught it 40 times out of 40. Starting over in Docker caught it 20 to 30 times.
 - **It lets honest packages through.** Of 100 popular npm packages, it wrongly blocked one.
 - **It names the trigger.** Not only "blocked", but "only when CI is true, and the date is 45 days ahead".
 - **It works below any language.** Our own watcher, in C, sits under every program the package starts.
@@ -121,7 +121,7 @@ On real virtax, on GitHub's free runners ([the run](https://github.com/Shanks-bt
 | 8 seconds of work before the question | | 16.7 s | **12.4 s** |
 | Time for all 36 packages | 14.7 s | **40.4 s** | 209.6 s |
 
-On simple packages Docker catches as many and is about five times faster. Each way got four tries a package, and Docker would catch more with more. We wrote the thieves ourselves.
+On simple packages Docker catches as many and is about five times faster. On the package that acts differently every run, each way got four tries. Docker's count there is partly luck: 24, 20 and 30 of 40 in three runs, where live copies caught 40 each time. Docker would catch more with more tries. We wrote the thieves ourselves.
 
 **100 popular npm packages** on real virtax, up to 12 copies each ([the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53205222566)):
 

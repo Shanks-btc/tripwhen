@@ -106,7 +106,7 @@ h1{font-size:clamp(36px,4.1vw,58px);line-height:1.02;letter-spacing:-.035em}
 <p class="lead">Some malicious packages check where they are before they act. In a test sandbox they stay quiet. On your build server they take your keys.</p>
 <p class="lead">Tripwhen installs the package in a live virtax machine. When it checks the date, the computer or the build settings, we freeze the machine, copy it, and give each copy a different answer. If it waits for a secret word, we read the word from its own code as it runs. If one copy steals, the install is blocked.</p>
 <div class="acts"><a class="btn" href="#replay">Replay a real scan</a><a class="btn plain" href="#try">Try it yourself</a></div>
-<ul class="why"><li><b>40 of 40</b> scans caught a thief that changes on every run. Docker restarts caught 20.</li><li><b>Any language.</b> It watches from below, at the Linux system-call level.</li></ul>
+<ul class="why"><li><b>40 of 40</b> scans caught a thief that changes on every run. Docker restarts caught 20 to 30.</li><li><b>Any language.</b> It watches from below, at the Linux system-call level.</li></ul>
 </div>
 <div class="scene" id="scene" style="--x:0%">
 <img src="closed.webp" alt="Five identical sealed cardboard boxes, standing for five copies of one npm package." width="1700" height="1360">
@@ -198,7 +198,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 <div><b>9 of 10</b><p>attacks on Tripwhen itself blocked. The tenth stalls, and is sent for review.</p></div>
 <div><b>12.4 s</b><p>when the package works for 8 seconds before it asks. Docker takes 16.7.</p></div>
 </div>
-<p class="fair">On simple packages Docker catches just as many, about five times faster, and it would catch more of the hard ones with more tries. We wrote the test thieves ourselves. <a href="https://github.com/Shanks-btc/tripwhen/actions/runs/53205222510">See the run behind these numbers</a>.</p>
+<p class="fair">On simple packages Docker catches just as many, about five times faster, and it would catch more of the hard ones with more tries. Its count here is partly luck: 24, 20 and 30 in three runs, where live copies caught all 40 each time. We wrote the test thieves ourselves. <a href="https://github.com/Shanks-btc/tripwhen/actions/runs/53205222510">See the run behind these numbers</a>.</p>
 <div class="real">
 <div><h3>Packages you already use</h3><p>Checked by name on virtax. esbuild isn't malware: told it is on Windows, it fetches a file from npm with the npm token, so a person should look.</p></div>
 <ul class="pk"><li>chalk <span>Allowed</span></li><li>express <span>Allowed</span></li><li>axios <span>Allowed</span></li><li>husky <span>Allowed</span></li><li>core-js <span>Allowed</span></li><li>sharp <span>Allowed</span></li><li>bcrypt <span>Allowed</span></li><li class="w">esbuild <span>Needs a look</span></li></ul>
