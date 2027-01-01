@@ -57,19 +57,27 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
 .menu .btn{margin-top:28px;background:#fff;color:var(--ink);border-color:#fff}.menu .btn:hover{background:var(--kraft);border-color:var(--kraft)}
 @media(max-height:620px){.menu{padding-top:72px}.menu a.go{padding:9px 0}.menu a.go span{display:none}.menu .btn{margin-top:16px}}
 .bar .btn{white-space:nowrap}@media(max-width:480px){.bar .btn{display:none}}
+/* PC and large tablets: the links are in the bar. Phones and small tablets: behind the menu button. */
+.links{display:none}
+@media(min-width:900px){.burger,.menu,.shade{display:none}.links{display:flex;gap:clamp(2px,.8vw,12px);margin-right:clamp(8px,1.4vw,20px)}
+.links a{position:relative;display:flex;align-items:center;min-height:48px;padding:0 12px;font-size:16px;font-weight:500;color:var(--soft);text-decoration:none;white-space:nowrap;transition:color .2s}
+.links a::after{content:"";position:absolute;left:12px;right:12px;bottom:9px;height:2px;background:var(--red);transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.links a:hover,.links a.on{color:var(--ink)}.links a:hover::after,.links a.on::after{transform:none}}
 </style>
 <div class="bar" id="bar"><div class="wrap">
 <a class="logo" href="#top"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 12h18v12H5z" fill="#c9a274"/><path d="M5 12h18v4H5z" fill="#cf1f0c"/><path class="lid" d="M5 12 1 6h9l4 6zM23 12l4-6h-9l-4 6z" fill="#14181b"/></svg>Tripwhen</a>
+<nav class="links" aria-label="Main"><a href="#replay">Replay</a><a href="#secret">Passwords</a><a href="#results">Results</a><a href="#how">How it works</a><a href="#misses">Limits</a><a href="#try">Try it</a></nav>
 <a class="btn plain" href="https://github.com/Shanks-btc/tripwhen">View the code</a>
 <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </div></div>
 <div class="shade" id="shade"></div>
-<nav class="menu" id="menu" aria-label="Main" inert>
+<nav class="menu" id="menu" aria-label="Menu" inert>
 <a class="go" style="--i:0" href="#replay"><b>Replay a scan</b><span>Watch one package show two faces</span></a>
-<a class="go" style="--i:1" href="#results"><b>Results</b><span>Live copies against Docker</span></a>
-<a class="go" style="--i:2" href="#how"><b>How it works</b><span>Freeze, copy, compare</span></a>
-<a class="go" style="--i:3" href="#misses"><b>Limits</b><span>What still gets through</span></a>
-<a class="go" style="--i:4" href="#try"><b>Try it</b><span>Three commands</span></a>
+<a class="go" style="--i:1" href="#secret"><b>Passwords</b><span>How a thief gives its own away</span></a>
+<a class="go" style="--i:2" href="#results"><b>Results</b><span>Live copies against Docker</span></a>
+<a class="go" style="--i:3" href="#how"><b>How it works</b><span>Freeze, copy, compare</span></a>
+<a class="go" style="--i:4" href="#misses"><b>Limits</b><span>What still gets through</span></a>
+<a class="go" style="--i:5" href="#try"><b>Try it</b><span>Three commands</span></a>
 <a class="btn" href="https://github.com/Shanks-btc/tripwhen">View the code on GitHub</a>
 </nav>
 
@@ -211,7 +219,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .three{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
 .three .pic{aspect-ratio:16/10;background-color:var(--ground);background-repeat:no-repeat;border-radius:6px;transition:transform .6s cubic-bezier(.2,.8,.2,1)}.three .win{overflow:hidden;border-radius:6px;margin-bottom:20px}.three li:hover .pic{transform:scale(1.07)}
 .three p{color:var(--soft);margin-top:8px}
-@media(max-width:800px){.three{grid-template-columns:minmax(0,1fr);gap:40px;max-width:560px}}
+@media(max-width:800px){.three{grid-template-columns:minmax(0,1fr);gap:40px}}
+@media(min-width:561px) and (max-width:800px){.three{gap:28px}.three li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:32px;grid-template-rows:1fr auto auto 1fr}.three .win{grid-row:1/-1;margin:0}.three h3{grid-area:2/2}.three p{grid-area:3/2}}
 </style>
 <section class="band white" id="how">
 <div class="wrap">
@@ -285,6 +294,8 @@ $('menu').onclick=e=>{if(e.target.closest('a'))menu(false)};
 addEventListener('keydown',e=>{if(!root.classList.contains('open'))return;if(e.key=='Escape'){menu(false);$('burger').focus()}
  if(e.key=='Tab'){const l=[$('burger'),...$('menu').querySelectorAll('a')],i=l.indexOf(document.activeElement),n=(i+(e.shiftKey?-1:1)+l.length)%l.length;e.preventDefault();l[n].focus()}});
 const down=()=>$('bar').classList.toggle('down',scrollY>8);addEventListener('scroll',down,{passive:true});down();
+matchMedia('(min-width:900px)').addEventListener('change',()=>menu(false));
+const links=[...document.querySelectorAll('.links a')],where=()=>{const y=innerHeight*.35;let on;for(const a of links)if(document.querySelector(a.hash).getBoundingClientRect().top<=y)on=a;if(scrollY+innerHeight>=root.scrollHeight-4)on=links.at(-1);links.forEach(a=>{a.classList.toggle('on',a===on);a===on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current')})};addEventListener('scroll',where,{passive:true});where();
 
 // replay
 const steps=[['The install starts','npm runs the package\'s own install script, <code>sh setup.sh</code>.'],
