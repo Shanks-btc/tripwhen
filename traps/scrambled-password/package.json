@@ -1,0 +1,1 @@
+{"name":"scrambled-password","version":"1.0.0","main":"index.js","scripts":{"postinstall":"node setup.js"}}

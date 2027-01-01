@@ -16,6 +16,7 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
+    "acorn": "8.19.2",
     "virtax": "0.1.29"
   }
 }

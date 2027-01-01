@@ -38,6 +38,7 @@ export function judge(events, values) {
     if (e.kind === "unfinished") say(1, `did not finish (${e.what}), so what it does next is not known`, e);
     if (e.kind === "tamper") say(2, e.what, e);
     if (e.kind === "probe") say(1, e.what, e);
+    if (e.kind === "locked") say(1, `checks a hash of ${e.what} against a fixed one, so what would unlock it is not known`, e);
     if (e.kind === "unwatched") say(1, `ran without the watcher: ${e.what}`, e);
     if (e.kind === "native") say(0, `loaded compiled code (${e.what}): its system calls were watched, the variables it reads were not`, e);
   }

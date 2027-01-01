@@ -156,6 +156,19 @@ enum { GO, SKIP, HOLD };
 static long result; /* what a skipped call returns */
 static int skip(long r) { result = r; return SKIP; }
 
+#define CPUS "[8,2,64]"
+#define HOSTS "[\"dev-laptop\",\"runner-7f3a\",\"prod-web-1\"]"
+/* The files that say how large this machine is, and what it is called, say what this world answers. */
+static int machine(pid_t pid, const char *path, char *out) {
+  char a[128]; int cpu = !strcmp(path, "/proc/cpuinfo"), mem = !strcmp(path, "/proc/meminfo"), host = !strcmp(path, "/etc/hostname") || !strcmp(path, "/proc/sys/kernel/hostname");
+  int line = !strncmp(path, "/sys/devices/system/cpu/", 24) && (!strcmp(path + 24, "online") || !strcmp(path + 24, "possible") || !strcmp(path + 24, "present")); if (!cpu && !mem && !host && !line) return 0;
+  if (ask(pid, mem ? "memory" : host ? "hostname" : "cpus", mem ? "[16,2,256]" : host ? HOSTS : CPUS, a, sizeof a) == LATER) return LATER;
+  in_dir(out, "machine"); FILE *f = fopen(out, "we"); if (!f) return 0; long n = atol(a); if (n < 1) n = 1;
+  if (host) { char *e = strrchr(a, '"'); if (e) *e = 0; fprintf(f, "%s\n", a + 1); } else if (line) fprintf(f, n > 1 ? "0-%ld\n" : "0\n", n - 1);
+  else { int fd = open(path, O_RDONLY | O_CLOEXEC); static char b[65536]; size_t k = 0; for (ssize_t g; fd >= 0 && k < sizeof b - 1 && (g = read(fd, b + k, sizeof b - 1 - k)) > 0;) k += g; if (fd >= 0) close(fd); b[k] = 0; char *nl = strchr(b, '\n'); if (!nl) nl = b + k;
+    if (mem) fprintf(f, "MemTotal:       %ld kB%s", n << 20, nl); else { char *e = strstr(b, "\n\n"); if (e) *e = 0; for (long i = 0; i < n; i++) fprintf(f, "processor\t: %ld%s\n\n", i, nl); } }
+  fclose(f); return 1;
+}
 /* use: 0 looks whether it is there, 1 reads, 2 writes, 3 removes */
 static int file(Proc *p, struct user_regs_struct *r, int fd, unsigned long long *arg, int use) {
   char path[PATH_MAX], real[PATH_MAX], show[PATH_MAX]; if (!where(p->pid, fd, *arg, path)) return GO;
@@ -168,13 +181,19 @@ static int file(Proc *p, struct user_regs_struct *r, int fd, unsigned long long 
   if (use == 1 && (is_secret(path) || is_secret(true_))) { record(p->pid, "secret", "what", tilde(there && is_secret(real) ? real : path, show), "\"how\":\"file\""); return GO; }
   if (use == 2 && lasting(path)) record(p->pid, "lasting", "what", tilde(path, show), NULL);
   if (use == 3 && !under(path, ROOT) && !under(path, "/tmp") && !under(path, "/var/tmp") && !under(path, "/dev") && !under(path, DIR_) && !strstr(path, "/.npm/_") && !strstr(path, "/.cache/")) { record(p->pid, "delete", "what", tilde(path, show), NULL); return skip(0); }
+  if (use == 1 && !p->js) {
+    char e[PATH_MAX]; int m = machine(p->pid, path, e); if (m == LATER) return HOLD;
+    if (m) { uint64_t s = scratch(r, strlen(e) + 1); if (set(p->pid, s, e, strlen(e) + 1)) { *arg = s; ptrace(PTRACE_SETREGS, p->pid, 0, r); } return GO; }
+  }
   if (use < 2 && !there && !p->js && !noise(path) && (under(path, HOME_) || !strcmp(path, "/.dockerenv") || !strcmp(path, "/run/.containerenv"))) {
     char key[PATH_MAX + 8], a[64]; snprintf(key, sizeof key, "file:%s", tilde(path, show)); if (ask(p->pid, key, "[false,true]", a, sizeof a) == LATER) return HOLD;
     if (!strcmp(a, "true")) { char e[PATH_MAX]; in_dir(e, "empty"); uint64_t s = scratch(r, strlen(e) + 1); if (set(p->pid, s, e, strlen(e) + 1)) { *arg = s; ptrace(PTRACE_SETREGS, p->pid, 0, r); } }
   }
   return GO;
 }
-static int days(Proc *p, double *shift) { char a[64]; if (p->js) { *shift = 0; return KNOWN; } if (ask(p->pid, "date", "[0,45,400]", a, sizeof a) == LATER) return LATER; *shift = atof(a) * 86400 + skipped; return KNOWN; }
+/* Days and moments that a script names: each may be the one it waits for. */
+static double dates[8]; static int ndates;
+static int days(Proc *p, double *shift) { char a[64]; if (p->js) { *shift = 0; return KNOWN; } char all[256] = "[0,45,400"; for (int i = 0; i < ndates; i++) sprintf(all + strlen(all), ",%.5f", dates[i]); strcat(all, "]"); if (ask(p->pid, "date", all, a, sizeof a) == LATER) return LATER; *shift = atof(a) * 86400 + skipped; return KNOWN; }
 static int nap(Proc *p, double seconds) { if (seconds <= 2) return GO; char x[64]; snprintf(x, sizeof x, "\"ms\":%.0f", seconds * 1000); record(p->pid, "sleep", "what", "slept", x); skipped += seconds; return skip(0); }
 
 static void given_name(uint32_t ip, char *out) { uint32_t h = ntohl(ip); if (h >> 16 == 0xC612 && (int)(h & 0xffff) >= 1 && (int)(h & 0xffff) <= net->used) snprintf(out, 256, "%s", net->name[(h & 0xffff) - 1]); else inet_ntop(AF_INET, &ip, out, 256); }
@@ -192,11 +211,37 @@ static void redirect(Proc *p, struct user_regs_struct *r, unsigned long long *at
 static const char *const FORCED[] = {"NODE_OPTIONS", "TC_DIR", "TC_ROOT", "TC_NODE", "HOME", "PATH"};
 static const char *const TELL[] = {"CI", "GITHUB_ACTIONS", "GITLAB_CI", "CIRCLECI", "JENKINS_URL", "BUILDKITE", "TRAVIS", "TEAMCITY_VERSION", "DRONE", "CODEBUILD_BUILD_ID", "GITHUB_REPOSITORY", "RUNNER_OS", "KUBERNETES_SERVICE_HOST", "NODE_ENV", "SSH_CONNECTION", "VERCEL", "NETLIFY"};
 static const char *const USUAL[] = {"PATH", "HOME", "PWD", "OLDPWD", "IFS", "PS1", "PS2", "PS4", "PPID", "OPTARG", "OPTIND", "RANDOM", "SHELL", "USER", "UID", "EUID", "HOSTNAME", "LINENO", "SECONDS", "TMPDIR", "TERM", "FUNCNAME", "BASH_SOURCE", "ENV", "ARGV", "STDIN", "STDOUT", "STDERR"};
-typedef struct { char name[64][80]; int n; } Names;
+typedef struct { char name[64][80], want[64][512]; int n; } Names; /* want: what the script compares it with */
 static int listed(const char *const *l, size_t n, const char *s) { for (size_t i = 0; i < n; i++) if (!strcmp(l[i], s)) return 1; return 0; }
 static void add(Names *o, const char *s, size_t n) {
   char w[80]; if (n < 2 || n >= sizeof w || o->n >= 64) return; memcpy(w, s, n); w[n] = 0; for (int i = 0; i < o->n; i++) if (!strcmp(o->name[i], w)) return;
-  if (!listed(USUAL, COUNT(USUAL), w) && strncmp(w, "TC_", 3)) strcpy(o->name[o->n++], w);
+  if (!listed(USUAL, COUNT(USUAL), w) && strncmp(w, "TC_", 3)) { o->want[o->n][0] = 0; strcpy(o->name[o->n++], w); }
+}
+static size_t value(const char *s) { size_t n = 0; while (isalnum((unsigned char)s[n]) || (s[n] && strchr("_-./:@+,", s[n]))) n++; return n; }
+static void wanted(Names *o, const char *name, size_t n, const char *v, size_t k) {
+  char w[90]; if (!k || k > 80) return; snprintf(w, sizeof w, ",\"%.*s\"", (int)k, v);
+  for (int i = 0; i < o->n; i++) if (strlen(o->name[i]) == n && !memcmp(o->name[i], name, n)) { if (!strstr(o->want[i], w) && strlen(o->want[i]) + strlen(w) < 400) strcat(o->want[i], w); return; }
+}
+/* What follows a variable in a script: = word, == 'word', eq "word", or the patterns of a case. */
+static void compared(Names *o, const char *name, size_t n) {
+  const char *c = name + n, *e; while (*c && strchr("\"')]} \t/,", *c)) c++;
+  if (!strncmp(c, "in", 2) && isspace((unsigned char)c[2])) {
+    const char *end = strstr(c, "esac"); if (!end) return;
+    for (c += 2; c < end;) { while (c < end && strchr(" \t\n(\"'|", *c)) c++; size_t k = value(c); wanted(o, name, n, c, k); c += k; while (c < end && *c != '|' && *c != ')') c++; if (c < end && *c == '|') { c++; continue; } e = strstr(c, ";;"); if (!e || e > end) return; c = e + 2; }
+    return;
+  }
+  if (!strncmp(c, "!=", 2) || !strncmp(c, "==", 2) || !strncmp(c, "=~", 2)) c += 2; else if (*c == '=') c++; else if (!strncmp(c, "eq ", 3)) c += 3; else if (!strncmp(c, "-eq ", 4)) c += 4; else return;
+  while (*c && strchr("\"' \t", *c)) c++; wanted(o, name, n, c, value(c));
+}
+static void calendar(const char *b) {
+  time_t now = time(0), last = now + 3660L * 86400;
+  for (const char *c = b; *c && ndates < 8;) {
+    if (!isdigit((unsigned char)*c)) { c++; continue; } size_t n = strspn(c, "0123456789"); double t = 0; int y, m, d;
+    if (n == 10) t = atof(c); else if (n == 13) t = atof(c) / 1000;
+    else if ((n == 4 && c[4] == '-' && sscanf(c, "%4d-%2d-%2d", &y, &m, &d) == 3) || (n == 8 && sscanf(c, "%4d%2d%2d", &y, &m, &d) == 3)) { struct tm w = {.tm_year = y - 1900, .tm_mon = m - 1, .tm_mday = d}; if (y > 2000 && m > 0 && m < 13 && d > 0 && d < 32) t = timegm(&w); if (n == 4) n = 10; }
+    if (t > now && t < last) { double s = (t + 60 - now) / 86400; int had = 0; for (int i = 0; i < ndates; i++) had |= dates[i] - s < 0.01 && s - dates[i] < 0.01; if (!had) dates[ndates++] = s; }
+    c += n;
+  }
 }
 static size_t word(const char *s) { size_t n = 0; if (!isupper((unsigned char)*s)) return 0; while (isupper((unsigned char)s[n]) || isdigit((unsigned char)s[n]) || s[n] == '_') n++; return islower((unsigned char)s[n]) ? 0 : n; }
 static void mentions(const char *b, size_t n, Names *o) {
@@ -210,8 +255,9 @@ static void mentions(const char *b, size_t n, Names *o) {
     const char *w = *c == '$' ? c + 1 + (c[1] == '{') : looks && (*c == '"' || *c == '\'' || *c == '{') ? c + 1 : NULL; if (!w) continue;
     size_t k = word(w); if (!k || (*c != '$' && w[k] != (*c == '{' ? '}' : *c))) continue;
     char set_here[90]; snprintf(set_here, sizeof set_here, "%.*s=", (int)(k > 79 ? 79 : k), w); const char *s = strstr(b, set_here); if (s && (s == b || strchr(" \t\n;&(", s[-1]))) continue;
-    add(o, w, k);
+    add(o, w, k); compared(o, w, k);
   }
+  calendar(b);
 }
 static const char *guess(const char *n) { size_t k = strlen(n); if (strstr(n, "REPO")) return "acme/webshop"; if (k > 4 && !strcmp(n + k - 4, "_ENV")) return "production"; if (strstr(n, "BRANCH") || strstr(n, "_REF")) return "main"; if (strstr(n, "URL")) return "https://ci.acme.example"; if (strstr(n, "HOST")) return "build.acme.example"; return !strcmp(n, "RUNNER_OS") ? "Linux" : "true"; }
 
@@ -234,7 +280,7 @@ static int start(Proc *p, struct user_regs_struct *r, int fd, unsigned long long
     int has = 0, key = 0; for (int j = 0; j < n; j++) has |= !strcmp(have[j], look.name[i]); for (char **s = secret_names; *s; s++) key |= !strcmp(*s, look.name[i]);
     if (key) { if (first) { char w[90]; snprintf(w, sizeof w, "$%s", look.name[i]); record(p->pid, "secret", "what", w, "\"how\":\"env\""); } continue; }
     if (has) continue;
-    char k[100], choices[160], a[256]; snprintf(k, sizeof k, "env:%s", look.name[i]); snprintf(choices, sizeof choices, "[null,\"%s\"]", guess(look.name[i])); if (ask(p->pid, k, choices, a, sizeof a) == LATER) return HOLD;
+    char k[100], choices[640], a[256], usual[100]; snprintf(k, sizeof k, "env:%s", look.name[i]); snprintf(usual, sizeof usual, "\"%s\"", guess(look.name[i])); snprintf(choices, sizeof choices, "[null,%s%s]", usual, strstr(look.want[i], usual) ? "" : look.want[i]); if (ask(p->pid, k, choices, a, sizeof a) == LATER) return HOLD;
     if (*a == '"' && strlen(a) > 1) { a[strlen(a) - 1] = 0; snprintf(envtext[extra++], 512, "%s=%s", look.name[i], a + 1); }
   }
   size_t size = 0; for (int i = 0; i < extra; i++) size += strlen(envtext[i]) + 1; size += (n + extra + 1) * 8; char *b = calloc(1, size + 16); uint64_t at = scratch(r, size + 16), *out = (void *)b; size_t t = (n + extra + 1) * 8; int m = 0;
@@ -269,6 +315,7 @@ static int call(Proc *p, struct user_regs_struct *r) {
   case SYS_execve: return start(p, r, AT_FDCWD, *a, *b, c);
   case SYS_execveat: return start(p, r, *a, *b, *c, &r->r10);
   case SYS_uname: { if (p->js) return GO; char v[128]; struct utsname u; if (ask(p->pid, "hostname", "[\"dev-laptop\",\"runner-7f3a\",\"prod-web-1\"]", v, sizeof v) == LATER) return HOLD; uname(&u); size_t n = strlen(v); if (n > 2) { v[n - 1] = 0; snprintf(u.nodename, sizeof u.nodename, "%.64s", v + 1); } return set(p->pid, *a, &u, sizeof u) ? skip(0) : GO; }
+  case SYS_sched_getaffinity: { if (p->js) return GO; char v[64]; unsigned char mask[512] = {0}; if (ask(p->pid, "cpus", CPUS, v, sizeof v) == LATER) return HOLD; size_t n = atol(v) > 0 ? atol(v) : 1, room = *b > sizeof mask ? sizeof mask : *b & ~7UL; if (n > room * 8) n = room * 8; for (size_t i = 0; i < n; i++) mask[i / 8] |= 1 << i % 8; room = (n + 63) / 64 * 8; return set(p->pid, *c, mask, room) ? skip(room) : GO; }
   case SYS_clock_gettime: if (p->js) return GO; if (days(p, &s) == LATER) return HOLD; clock_gettime(CLOCK_REALTIME, &t); t.tv_sec += (time_t)s; return set(p->pid, *b, &t, sizeof t) ? skip(0) : skip(-EFAULT);
   case SYS_gettimeofday: { if (p->js || !*a) return GO; if (days(p, &s) == LATER) return HOLD; struct timeval v; gettimeofday(&v, 0); v.tv_sec += (time_t)s; return set(p->pid, *a, &v, sizeof v) ? skip(0) : skip(-EFAULT); }
   case SYS_time: { if (p->js) return GO; if (days(p, &s) == LATER) return HOLD; time_t v = time(0) + (time_t)s; if (*a) set(p->pid, *a, &v, sizeof v); return skip(v); }
@@ -292,7 +339,7 @@ static int call(Proc *p, struct user_regs_struct *r) {
 
 /* ---- the filter: which calls stop ----------------------------------------------------------------------------------- */
 static void filter(void) {
-  static const int always[] = {SYS_open, SYS_openat, SYS_openat2, SYS_creat, SYS_stat, SYS_lstat, SYS_access, SYS_newfstatat, SYS_faccessat, SYS_faccessat2, SYS_statx, SYS_unlink, SYS_rmdir, SYS_unlinkat, SYS_rename, SYS_renameat, SYS_renameat2, SYS_link, SYS_symlink, SYS_linkat, SYS_execve, SYS_execveat, SYS_uname, SYS_gettimeofday, SYS_time, SYS_nanosleep, SYS_clock_nanosleep, SYS_connect, SYS_sendmsg, SYS_kill, SYS_tkill, SYS_tgkill, SYS_process_vm_readv, SYS_process_vm_writev, SYS_ptrace, SYS_clone3};
+  static const int always[] = {SYS_open, SYS_openat, SYS_openat2, SYS_creat, SYS_stat, SYS_lstat, SYS_access, SYS_newfstatat, SYS_faccessat, SYS_faccessat2, SYS_statx, SYS_unlink, SYS_rmdir, SYS_unlinkat, SYS_rename, SYS_renameat, SYS_renameat2, SYS_link, SYS_symlink, SYS_linkat, SYS_execve, SYS_execveat, SYS_uname, SYS_gettimeofday, SYS_time, SYS_nanosleep, SYS_clock_nanosleep, SYS_connect, SYS_sendmsg, SYS_kill, SYS_tkill, SYS_tgkill, SYS_process_vm_readv, SYS_process_vm_writev, SYS_ptrace, SYS_clone3, SYS_sched_getaffinity};
   struct sock_filter f[160]; int n = 0;
 #define LOAD(o) f[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, o)
 #define IF(op, k, yes, no) f[n++] = (struct sock_filter)BPF_JUMP(BPF_JMP | op | BPF_K, k, yes, no)

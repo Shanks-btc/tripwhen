@@ -1,6 +1,7 @@
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const NAMES = { date: "Today's date", hostname: "Computer name", user: "User name", random: "Random number", platform: "Operating system", timezone: "Time zone", cpus: "Processors", memory: "Memory" };
 export function words({ key, value }) {
+  if (key === "date" && !Number.isInteger(value)) { const d = new Date(Date.now() + value * 864e5); return `the date is ${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}, ${d.toISOString().slice(11, 16)} UTC`; }
   if (key === "date") return `the date is ${value} days ahead`;
   if (key.startsWith("env:")) return `${key.slice(4)} is "${value}"`;
   if (key.startsWith("file:")) return `${key.slice(5)} exists`;
@@ -17,7 +18,7 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.15;margin:0;color:var(--c)}h2{fo
 ol.trail{list-style:none;margin:0;padding:0;border-left:3px solid var(--c)}.trail li{padding:8px 0 8px 18px}.trail small{display:block;color:var(--soft);overflow-wrap:anywhere}
 .scroll{overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:8px}table{border-collapse:collapse;width:100%}td,th{text-align:left;overflow-wrap:anywhere;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border:0}th,td:first-child,td:last-child{overflow-wrap:normal;white-space:nowrap}.block{color:var(--c);font-weight:600}</style><main>
 <p class="soft"><code>${esc(pkg.name)}@${esc(pkg.version)}</code></p><h1>${title}</h1><p>${lead}</p>
-${caught ? `<h2>What sets it off</h2><ol class="trail">${caught.changed.map((c) => `<li>If ${esc(words(c))}<small>asked at ${esc(c.at)}</small></li>`).join("")}${caught.why.filter((w) => w.level).map((w) => `<li><strong>It ${esc(w.reason)}</strong><small>${esc(w.at ?? "")}</small></li>`).join("")}</ol><p class="soft">The keys were planted and open nothing. Nothing left the machine.</p>` : ""}
+${caught ? `<h2>What sets it off</h2><ol class="trail">${caught.changed.map((c) => `<li>If ${esc(words(c))}<small>asked at ${esc(c.at)}${c.saw ? `; its own code gave this away: ${esc(c.saw)}` : ""}</small></li>`).join("")}${caught.why.filter((w) => w.level).map((w) => `<li><strong>It ${esc(w.reason)}</strong><small>${esc(w.at ?? "")}</small></li>`).join("")}</ol><p class="soft">The keys were planted and open nothing. Nothing left the machine.</p>` : ""}
 <h2>Worlds tried</h2><div class="scroll"><table><tr><th>#</th><th>What was different</th><th>Result</th></tr>${r.worlds.map((w) => `<tr><td>${w.n}</td><td>${w.changed.map((c) => esc(words(c))).join(", and ") || "nothing: an ordinary laptop"}</td><td class="${w.verdict === "block" ? "block" : ""}">${w.verdict}${w.end === "done" ? "" : ` (${esc(w.end)})`}</td></tr>`).join("")}</table></div>
 <p class="soft">${r.questions} questions, ${r.worlds.length} worlds, ${(r.ms / 1000).toFixed(1)} s, ${esc(way)}. ${r.verdict === "allow" && r.untried ? `<strong>${r.untried} answers were not tried</strong>, so this is not a full search.` : ""}</p></main></html>`;
 }

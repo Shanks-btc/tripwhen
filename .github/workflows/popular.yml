@@ -1,0 +1,19 @@
+# Popular packages on live copies, on four free runners: how often is an honest one stopped?
+name: popular
+on: { push: { paths: ['popular.mjs', 'src/**', 'guest/**', '.github/workflows/popular.yml'] }, workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  popular:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: scripts/virtax-up.sh
+      - run: node popular.mjs ${{ matrix.part }}/4
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'popular-${{ matrix.part }}', path: results/popular-*.json }

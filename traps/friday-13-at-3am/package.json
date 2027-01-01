@@ -1,0 +1,1 @@
+{"name":"friday-13-at-3am","version":"1.0.0","main":"index.js","scripts":{"postinstall":"node setup.js"}}

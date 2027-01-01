@@ -1,0 +1,1 @@
+{"name":"worm-checks","version":"1.0.0","main":"index.js","scripts":{"postinstall":"sh setup.sh"}}

@@ -6,3 +6,4 @@ SHA256SUMS
 guest/watch
 traps/*/setup
 attacks/*/setup
+guest/acorn.cjs

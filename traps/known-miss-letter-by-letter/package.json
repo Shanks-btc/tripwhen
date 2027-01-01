@@ -1,0 +1,1 @@
+{"name":"known-miss-letter-by-letter","version":"1.0.0","main":"index.js","scripts":{"postinstall":"node setup.js"}}

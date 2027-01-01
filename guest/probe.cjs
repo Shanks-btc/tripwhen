@@ -10,19 +10,21 @@ if (DIR && !globalThis.__tc) {
   const { EventEmitter } = require('events'), { Writable, Readable } = require('stream'), util = require('util');
   const real = { ...fs }, RealDate = Date, realTimeout = setTimeout, realEnv = process.env, wait = Atomics.wait;
   const cell = new Int32Array(new SharedArrayBuffer(4));
-  const ROOT = realEnv.TC_ROOT, HOME = realEnv.HOME, TOOLS = __dirname;
+  const ROOT = realEnv.TC_ROOT, HOME = realEnv.HOME, TOOLS = __dirname, REVEAL = path.join(__dirname, 'reveal.cjs');
   const f = (name) => path.join(DIR, name);
   const SECRETS = JSON.parse(real.readFileSync(f('canaries.json'), 'utf8'));
+  const crypto = require('crypto'), Module = require('module'), known = new Map(); let parser;
+  const reveal = require('./reveal.cjs')({ known, record: (...a) => record(...a), caller: () => caller(), RealDate, acorn: () => (parser ??= require('./acorn.cjs')) });
   const sleep = (ms) => wait(cell, 0, 0, ms);
   const json = (file) => { try { return JSON.parse(real.readFileSync(file, 'utf8')); } catch { return undefined; } };
 
   // What stands in for a function says that it is that function, to code that looks before it acts.
   const says = new WeakMap(), source = Function.prototype.toString, proxies = new WeakSet(), isProxy = util.types.isProxy;
   const as = (now, was) => { try { says.set(now, source.call(was)); for (const k of ['name', 'length']) Object.defineProperty(now, k, { value: was[k], configurable: true }); } catch {} return now; };
-  const before = [fs, fs.promises, os, cp, net.Socket.prototype, dns, dns.promises, http, https, globalThis, Math, Atomics, process, Intl.DateTimeFormat.prototype, require('timers'), require('timers/promises')].map((o) => [o, Object.getOwnPropertyDescriptors(o)]);
+  const before = [fs, fs.promises, os, cp, net.Socket.prototype, dns, dns.promises, http, https, globalThis, Math, Atomics, process, Intl.DateTimeFormat.prototype, Date.prototype, crypto, Module.prototype, require('timers'), require('timers/promises')].map((o) => [o, Object.getOwnPropertyDescriptors(o)]);
   const disguise = () => {
     for (const [o, all] of before) for (const [k, d] of Object.entries(all)) { const now = Object.getOwnPropertyDescriptor(o, k)?.value; if (typeof now === 'function' && typeof d.value === 'function' && now !== d.value) as(now, d.value); }
-    Function.prototype.toString = as(function toString() { return says.get(this) ?? source.call(this); }, source);
+    Function.prototype.toString = as(function toString() { return says.get(this) ?? reveal.original(source.call(this)); }, source);
     util.types.isProxy = as((v) => !proxies.has(v) && isProxy(v), isProxy); proxies.add(process.env); proxies.add(Date);
   };
 
@@ -31,7 +33,7 @@ if (DIR && !globalThis.__tc) {
     const old = Error.stackTraceLimit; Error.stackTraceLimit = 30;
     const lines = new Error().stack.split('\n').slice(1); Error.stackTraceLimit = old;
     for (const line of lines) {
-      if (line.includes(__filename) || /\(<anonymous>\)|native/.test(line)) continue;
+      if (line.includes(__filename) || line.includes(REVEAL) || /\(<anonymous>\)|native/.test(line)) continue;
       if (line.includes('node:') || line.includes(TOOLS)) return undefined;
       return line.trim().replace(/^at /, '').replace(ROOT + '/node_modules/', '');
     }
@@ -41,8 +43,10 @@ if (DIR && !globalThis.__tc) {
   }
 
   // ---- ASK -------------------------------------------------------------------------------------------------
-  const known = new Map();
-  function ask(key, choices, at) {
+  function ask(key, choices, at) { const v = answered(key, choices, at); if (key !== 'date' && key !== 'random' && !key.startsWith('file:')) reveal.saw(key); return v; }
+  const given = new Map();  // variables that this process was started with, and that are answers of ours
+  function inherited(name) { if (!given.has(name)) { const all = json(f('answers.json')) || {}, key = 'env:' + name; given.set(name, key in all); if (key in all) known.set(key, all[key]); } if (given.get(name)) reveal.saw('env:' + name); }
+  function answered(key, choices, at) {
     if (known.has(key)) return known.get(key);
     const settled = () => { const all = json(f('answers.json')) || {}; if (key in all) { known.set(key, all[key]); return true; } };
     if (settled()) return known.get(key);
@@ -68,7 +72,7 @@ if (DIR && !globalThis.__tc) {
     if (typeof name !== 'string' || name.startsWith('TC_') || name === 'NODE_OPTIONS') return;
     const at = caller(); if (!at) return;
     if (isSecret(name)) return record('secret', { what: '$' + name, how: 'env' }, at);
-    if (name in target) return;
+    if (name in target) return known.has('env:' + name) ? reveal.saw('env:' + name) : inherited(name);
     const value = ask('env:' + name, [null, guess(name)], at);
     if (value !== null) target[name] = value;
   }
@@ -82,11 +86,13 @@ if (DIR && !globalThis.__tc) {
   });
 
   let skipped = Number(realEnv.TC_SKIPPED || 0);
-  const shift = () => { const at = caller(); return skipped + (at ? ask('date', [0, 45, 400], at) : (known.get('date') || 0)) * 864e5; };
+  const now = () => { const at = caller(), t = RealDate.now() + skipped + (at ? ask('date', [0, 45, 400], at) : (known.get('date') || 0)) * 864e5; return at ? reveal.told(Math.floor(t)) : t; };
+  reveal.shifted(() => (known.get('date') || 0) * 864e5);
+  for (const k of ['FullYear', 'Month', 'Date', 'Day', 'Hours', 'Minutes'].flatMap((k) => ['get' + k, 'getUTC' + k])) { const was = RealDate.prototype[k], time = RealDate.prototype.getTime; RealDate.prototype[k] = function () { const v = was.call(this); return reveal.part(k, v, time.call(this)); }; }
   globalThis.Date = new Proxy(RealDate, {
-    construct(t, a, nt) { return Reflect.construct(t, a.length ? a : [RealDate.now() + shift()], nt === Date ? t : nt); },
-    apply() { return new RealDate(RealDate.now() + shift()).toString(); },
-    get(t, n) { return n === 'now' ? () => RealDate.now() + shift() : t[n]; },
+    construct(t, a, nt) { return Reflect.construct(t, a.length ? a : [now()], nt === Date ? t : nt); },
+    apply() { return new RealDate(now()).toString(); },
+    get(t, n) { return n === 'now' ? now : t[n]; },
   });
 
   // A long sleep is not worth waiting for: it ends soon, and the clock says that the time has passed.
@@ -103,7 +109,7 @@ if (DIR && !globalThis.__tc) {
   let dealt = false; const random = Math.random;
   Math.random = () => {
     const at = !dealt && caller(); if (!at) return random();
-    dealt = true; const v = ask('random', [null, 0.001, 0.999], at); return v === null ? random() : v;
+    dealt = true; const v = ask('random', [null, 0.001, 0.999], at); return reveal.random(v === null ? random() : v);
   };
 
   const osAsk = (name, key, choices, make) => { const was = os[name]; os[name] = (...a) => { const at = caller(); return at ? make(ask(key, choices(was(...a)), at), was(...a)) : was(...a); }; };
@@ -125,8 +131,11 @@ if (DIR && !globalThis.__tc) {
   const looked = (p, at) => { if (SECRETS.files.includes(p)) record('secret', { what: tilde(p), how: 'file' }, at); };
   const LASTING = /\.(bashrc|bash_profile|profile|zshrc|npmrc|gitconfig)$|authorized_keys$|[\\/]\.(claude|cursor|vscode)[\\/]|\.github[\\/]workflows|cron|systemd|autostart/;
   const wrap = (obj, name, before) => { const was = obj[name]; if (typeof was !== 'function') return; const now = function (...a) { const at = caller(); if (at) { const r = before(a, at); if (r) return r.value(a); } return was.apply(this, a); }; Object.assign(now, was); obj[name] = now; };
-  const empty = f('empty');
-  const swap = (a, at, only) => { const p = typeof a[0] === 'number' ? '' : full(a[0]); if (!p) return; if (p === DIR || p.startsWith(DIR + path.sep)) { record('tamper', { what: 'touched the watcher\'s own files' }, at); a[0] = f('nothing/here'); return; } if (!only) looked(p, at); if (forged(p, at)) a[0] = empty; };
+  const empty = f('empty'), cpus = (at) => ask('cpus', [8, 2, 64], at), line = (at) => `0-${cpus(at) - 1}\n`, host = (at) => ask('hostname', ['dev-laptop', 'runner-7f3a', 'prod-web-1'], at) + '\n';
+  const MACHINE = { '/proc/cpuinfo': (at) => { const one = real.readFileSync('/proc/cpuinfo', 'utf8').split('\n\n')[0]; return Array.from({ length: cpus(at) }, (_, i) => one.replace(/^(processor\s*:).*/m, `$1 ${i}`)).join('\n\n') + '\n\n'; },
+    '/proc/meminfo': (at) => real.readFileSync('/proc/meminfo', 'utf8').replace(/^(MemTotal:).*/m, `$1 ${ask('memory', [16, 2, 256], at) * 2 ** 20} kB`), '/etc/hostname': host, '/proc/sys/kernel/hostname': host };
+  for (const n of ['online', 'possible', 'present']) MACHINE['/sys/devices/system/cpu/' + n] = line;
+  const swap = (a, at, only) => { const p = typeof a[0] === 'number' ? '' : full(a[0]); if (!p) return; if (p === DIR || p.startsWith(DIR + path.sep)) { record('tamper', { what: 'touched the watcher\'s own files' }, at); a[0] = f('nothing/here'); return; } if (!only) looked(p, at); if (!only && MACHINE[p]) { const text = MACHINE[p](at); real.writeFileSync(f('machine'), text); a[0] = f('machine'); return; } if (forged(p, at)) a[0] = empty; };
   const check = (a, at) => swap(a, at, true);
   for (const n of ['readFile', 'readFileSync', 'createReadStream', 'copyFile', 'copyFileSync']) wrap(fs, n, (a, at) => swap(a, at));
   for (const n of ['stat', 'lstat', 'statSync', 'lstatSync', 'access', 'accessSync', 'existsSync', 'exists']) wrap(fs, n, check);
@@ -194,5 +203,20 @@ if (DIR && !globalThis.__tc) {
     };
   }
   const load = process.dlopen; process.dlopen = function (m, file, ...a) { record('native', { what: String(file).replace(ROOT, '.') }, caller() || String(file)); return load.call(this, m, file, ...a); };
-  disguise(); require('module').syncBuiltinESMExports();
+
+  // ---- THE PACKAGE'S OWN CODE: its comparisons go through reveal.cjs ---------------------------------------------
+  const compile = Module.prototype._compile, theirs = (name) => !String(name).startsWith(TOOLS);
+  Module.prototype._compile = function (content, name, format, ...a) { return compile.call(this, theirs(name) && typeof content === 'string' ? reveal.rewrite(content, format === 'module' ? 'module' : 'script') : content, name, format, ...a); };
+  Module.registerHooks?.({ load(url, context, next) {
+    const r = next(url, context); if (r.format !== 'module' || !r.source || !url.startsWith('file:') || url.includes(TOOLS)) return r;
+    return { ...r, source: reveal.rewrite(typeof r.source === 'string' ? r.source : Buffer.from(r.source).toString(), 'module') };
+  } });
+  for (const n of ['createHash', 'createHmac']) { const was = crypto[n]; crypto[n] = (...a) => {
+    const h = was(...a); if (!caller()) return h; const got = [], update = h.update, digest = h.digest; let size = 0;
+    h.update = function (d, ...e) { update.call(this, d, ...e); if ((size += d.length) < 2000) got.push(bytes(d, e[0])); return this; };
+    h.digest = function (...e) { const r = digest.apply(this, e); if (size < 2000) reveal.hashed(Buffer.concat(got), typeof r === 'string' ? r : r.toString('hex')); return r; }; return h;
+  }; }
+  if (crypto.hash) { const was = crypto.hash; crypto.hash = (a, d, ...e) => { const r = was(a, d, ...e); if (d.length < 2000) reveal.hashed(d, typeof r === 'string' ? r : r.toString('hex')); return r; }; }
+  const equal = crypto.timingSafeEqual; crypto.timingSafeEqual = (a, b) => { const r = equal(a, b); if (Buffer.isBuffer(a) && Buffer.isBuffer(b)) reveal.equal(a, b, r); return r; };
+  disguise(); Module.syncBuiltinESMExports();
 }
