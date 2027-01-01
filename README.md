@@ -15,7 +15,7 @@ BLOCKED: it sent the planted npm token to drop.example.invalid
 
 ## Judges start here
 
-`npm ci && npm test`, then `node bin/tripwhen.mjs check traps/ci-and-later --unsafe-local` shows the idea in a second, without virtax (Linux on x86-64). [`docs/example.html`](docs/example.html) is the proof it writes. The [`prove` workflow](.github/workflows/prove.yml) installs real virtax and runs everything on live copies.
+`npm ci && npm test`, then `node bin/tripwhen.mjs check traps/ci-and-later --unsafe-local` shows the idea in a second, without virtax (Linux on x86-64). [`docs/example.html`](docs/example.html) is the proof it writes. The [`prove` workflow](.github/workflows/prove.yml) installs real virtax and runs everything on live copies. In a fork, **Actions → check → Run workflow** gives a verdict on any npm package by name, on real virtax.
 
 ## Run it on virtax
 
@@ -39,6 +39,8 @@ On real virtax, on GitHub's free runners ([run](https://github.com/Shanks-btc/tr
 | 8 s of work before the question | | 16.6 s | **12.3 s** |
 
 On simple packages, starting over catches as many and is four times faster: a copy takes 1.1 s to freeze and 0.3 s to start. A live copy goes on from the same moment; a restart may take another path. Each got four tries a package; starting over would catch more with more. We wrote the traps ourselves.
+
+Real packages, by name ([run](https://github.com/Shanks-btc/tripwhen/actions/runs/53160344533)): chalk, express, axios, husky, core-js, sharp and bcrypt are allowed. esbuild needs a look: on an unusual system it fetches with the npm token. It took 5 s for axios and 91 s for esbuild, which asks 790 questions.
 
 ## How it works
 
