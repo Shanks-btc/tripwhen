@@ -3,7 +3,7 @@
 // the package's code goes through here. When one side came from an answer we gave, the other side says which answer would
 // have gone the other way, and the explorer goes back to the frozen moment of that question and gives that answer.
 // (Testers know this as concolic execution. Here each new input starts from a live copy, not from the beginning.)
-module.exports = function reveal({ known, record, caller, RealDate, acorn }) {
+module.exports = function reveal({ known, record, caller, RealDate, acorn, later = (f) => f() }) {
   const str = String, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), DAY = 864e5, real = { ...['getTime', 'getFullYear', 'getMonth', 'getDate', 'getDay', 'getHours', 'getMinutes', 'getUTCFullYear', 'getUTCMonth', 'getUTCDate', 'getUTCDay', 'getUTCHours', 'getUTCMinutes', 'toISOString', 'toDateString', 'toString', 'toUTCString', 'toLocaleDateString', 'toLocaleString', 'toJSON'].reduce((o, k) => ({ ...o, [k]: RealDate.prototype[k] }), {}) };
   const reads = []; let count = 0, said = 0, shiftNow = () => 0;      // the last answers the package was given, newest last
   const saw = (key) => { count++; if (reads.length > 63) reads.shift(); reads.push(key); if (key !== 'date' && key !== 'random') heat(key); };
@@ -11,9 +11,9 @@ module.exports = function reveal({ known, record, caller, RealDate, acorn }) {
   const told = (t) => { saw('date'); if (stamps.at(-1) !== t) { if (stamps.length > 15) stamps.shift(); stamps.push(t); } return t; };
   const near = (t) => stamps.includes(t);
   const once = new Set();
-  function say(key, value, op, other) {
+  function say(key, value, op, other, where) {
     const id = key + '\0' + value; if (once.has(id) || said >= 40) return; once.add(id);
-    const at = caller(); if (!at) return; said++;
+    const at = where ?? caller(); if (!at) return; said++;
     record('reveal', { key, value, saw: `${op} ${JSON.stringify(other)}`.slice(0, 200) }, at);
   }
 
@@ -86,6 +86,14 @@ module.exports = function reveal({ known, record, caller, RealDate, acorn }) {
     }
   }
 
+  // ---- a word checked letter by letter: the letters are put together, and told when this turn of the program is over ----
+  let letter; const words = new Map(), owner = (s) => { for (let i = reads.length; i--;) { const v = known.get(reads[i]); if (typeof v === 'string' && (v === s || v.toLowerCase() === s || v.trim() === s)) return reads[i]; } };
+  function spell(key, v) { let w = words.get(key); if (!w) { words.set(key, w = { v, letters: [], length: undefined }); later(() => { words.delete(key); const n = Math.min(w.length ?? Math.max(w.letters.length, v.length), 200), text = Array.from({ length: n }, (_, i) => w.letters[i] ?? v[i] ?? 'x').join(''); if (plain.test(text) && text !== v) say(key, text, 'letter by letter', w.length ?? n, w.at); }); w.at = caller(); } return w; }
+  function spelled(op, a, c, went) { // true when a is a letter of an answer
+    if (!letter || !Object.is(a, letter.r) || went === (op[0] === '=')) return false; const ch = typeof c === 'number' ? String.fromCodePoint(c) : c; if (typeof ch !== 'string' || ch.length !== 1 || letter.i > 199) return false;
+    const w = spell(letter.key, letter.v); w.letters[letter.i] ??= ch; letter = undefined; return true;
+  }
+  function pick(s, i, r) { if (typeof s === 'string' && Number.isInteger(+i) && +i >= 0 && hot.has(s)) { const key = owner(s); if (key) letter = { key, v: s, i: +i, r }; } return r; }
   // ---- one comparison ----
   const locks = new Map(), tell = (v) => { const t = typeof v; return t === 'number' || t === 'string' && v.length < 400 || v === undefined; };
   function one(op, a, c, went, asked) { // a: may come from an answer; c: what it is compared with
@@ -127,19 +135,22 @@ module.exports = function reveal({ known, record, caller, RealDate, acorn }) {
     if (!reads.length || busy || said >= 40) return false; busy = true;
     try { return one(op, a, b, went, between2(from, mid)) || (!(op in methods) && one(flip[op] ?? op, b, a, went, between2(mid, count))); } catch { return false; } finally { busy = false; }
   }
+  const spells = { charCodeAt: 1, charAt: 1, codePointAt: 1, at: 1 };
   const methods = { startsWith: 1, endsWith: 1, includes: 1, indexOf: 1, test: 1, match: 1, has: 1, equals: 1, search: 1, localeCompare: 1, oneOf: 1 };
   let choice;
   const api = Object.freeze({
     m: () => count,
     e(op, site, from, a, mid, b) {
       const went = test(op, a, b); if (!reads.length) return went;
+      if (letter && (spelled(op, a, b, went) || spelled(op, b, a, went))) return went;
       // Most comparisons have nothing to do with our answers. They go on at once; one place in the code is looked at up to 500 times.
       if (count > from) look(op, a, b, went, from, mid); else if ((warm(a) || warm(b)) && (looked[site] = (looked[site] ?? 0) + 1) <= 500) look(op, a, b, went, from, mid);
       return went;
     },
     o: (from, o, name) => (o === null || o === undefined ? undefined : (...args) => api.c(from, o, name, ...args)),
     c(from, o, name, ...args) { // o.name(...args)
-      const r = o[name](...args); if (!reads.length || args.length < 1 || (count === from && !warm(o) && !warm(args[0]) && !(o instanceof Uint8Array))) return r;
+      const r = o[name](...args); if (spells[name]) return pick(o, args[0] ?? 0, r);
+      if (!reads.length || args.length < 1 || (count === from && !warm(o) && !warm(args[0]) && !(o instanceof Uint8Array))) return r;
       const x = args[0];
       if (typeof o === 'string') { if (x instanceof RegExp) look('match', o, x, name === 'search' ? r >= 0 : !!r, from); if (typeof x === 'string') { if (name === 'localeCompare') look('===', o, x, r === 0, from); else if (/^(starts|ends)With$|^includes$|^indexOf$/.test(name)) look(name, o, x, name === 'indexOf' ? r >= 0 : r, from) || (/^in/.test(name) && o.length < 200 && look('===', x, o, r >= 0 && r !== false, from)); } }
       else if (o instanceof RegExp) { if (name === 'test') look('match', x, o, r, from); }
@@ -148,6 +159,8 @@ module.exports = function reveal({ known, record, caller, RealDate, acorn }) {
       else if (name === 'equals' && Buffer.isBuffer(o) && Buffer.isBuffer(x)) api.q(o, x, r, from);
       return r;
     },
+    x: (o, i) => (reads.length ? pick(o, i, o[i]) : o[i]),
+    n(op, o, size) { const went = test(op, o.length, size); if (typeof o === 'string' && reads.length && went !== (op[0] === '=') && hot.has(o) && size > 0 && size < 200) { const key = owner(o); if (key) spell(key, o).length ??= size; } return went; },
     w(from, v) { choice = { v, from, to: count }; return v; },
     k(c) { if (choice && reads.length) { const { v, from, to } = choice; if (to === from && !warm(v)) return c; look('===', v, c, v === c, from, to); } return c; },
     q(a, b, r, from) { const how = locks.has(a.toString('hex')) ? 'hex' : 'utf8'; look('===', a.toString(how), b.toString(how), r, from); },
@@ -169,11 +182,18 @@ module.exports = function reveal({ known, record, caller, RealDate, acorn }) {
     const stack = [tree];
     while (stack.length) {
       const n = stack.pop();
+      if (n.type === 'BinaryExpression' && /^[!=]==?$/.test(n.operator)) {
+        for (const side of [n.left, n.right]) if (side.type === 'MemberExpression' && side.computed && !side.optional && side.object.type === 'Identifier' && side.property.type !== 'SequenceExpression') { const open = between(code, side.object.end, side.property.start, '['); if (open >= 0) { put(side.start, '__tw.x(', 1e9 - side.end); puts.push({ at: open, text: ',', cut: 1, order: 0, n: puts.length }); puts.push({ at: side.end - 1, text: ')', cut: 1, order: 0, n: puts.length, last: true }); } }
+        if (length(n.left) && n.right.type === 'Literal' && typeof n.right.value === 'number') {
+          const gap = between(code, n.left.end, n.right.start, n.operator), dot = before(code, n.left.property.start, false);
+          if (gap >= 0 && dot >= 0 && /^\.\s*length[ \t]*$/.test(code.slice(dot, gap))) { put(n.start, `__tw.n("${n.operator}",`, 1e9 - n.end); puts.push({ at: dot, text: ',', cut: gap + n.operator.length - dot, order: 0, n: puts.length }); put(n.end, ')', -1e9 + (n.end - n.start)); const o = n.left.object; if (o.type !== 'Identifier') stack.push(o); continue; }
+        }
+      }
       if (n.type === 'BinaryExpression' && OPS.has(n.operator) && !dull(n.left) && !dull(n.right) && !(length(n.left) && (number(n.right) || n.right.type === 'Identifier')) && !(length(n.right) && n.left.type === 'Identifier')) {
         // (a) === (b) becomes __tw.e("===", __tw.m(), (a), __tw.m(), (b)): the operator is found between its two sides
         const gap = between(code, n.left.end, n.right.start, n.operator);
         if (gap >= 0) { put(n.start, `__tw.e("${n.operator}",${sites++},__tw.m(),`, 1e9 - n.end); puts.push({ at: gap, text: ',__tw.m(),', cut: n.operator.length, order: 0, n: puts.length }); put(n.end, ')', -1e9 + (n.end - n.start) ); }
-      } else if (n.type === 'CallExpression' && !n.optional && n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.object.type !== 'Super' && Object.hasOwn(methods, n.callee.property.name) && n.arguments.length && !chained(n.callee.object)) {
+      } else if (n.type === 'CallExpression' && !n.optional && n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.object.type !== 'Super' && (Object.hasOwn(methods, n.callee.property.name) || Object.hasOwn(spells, n.callee.property.name)) && n.arguments.length && !chained(n.callee.object)) {
         const open = code.indexOf('(', n.callee.end), maybe = n.callee.optional, dot = before(code, n.callee.property.start, maybe);
         if (dot >= 0 && !code.slice(dot, n.callee.property.start).includes('\n') && /^\s*$/.test(code.slice(n.callee.end, open))) { put(n.start, maybe ? '__tw.o(__tw.m(),' : '__tw.c(__tw.m(),', 1e9 - n.end); puts.push({ at: dot, text: ',"', cut: n.callee.property.start - dot, order: 0, n: puts.length }); puts.push({ at: n.callee.property.end, text: maybe ? '")?.(' : '",', cut: open + 1 - n.callee.property.end, order: 0, n: puts.length }); }
       } else if (n.type === 'SwitchStatement') { put(n.discriminant.start, '__tw.w(__tw.m(),(', 1e9 - n.discriminant.end); put(n.discriminant.end, '))', -1e9 + (n.discriminant.end - n.discriminant.start)); for (const c of n.cases) if (c.test) { put(c.test.start, '__tw.k((', 1e9 - c.test.end); put(c.test.end, '))', -1e9 + (c.test.end - c.test.start)); } }
@@ -183,7 +203,7 @@ module.exports = function reveal({ known, record, caller, RealDate, acorn }) {
     }
     if (!puts.length) return code;
     // At one place: what closes comes first, the inner before the outer; then what opens, the outer before the inner.
-    const rank = (p) => (p.text[0] === ')' || p.text === ',1)' ? 0 : p.cut ? 1 : 2);
+    const rank = (p) => (p.last ? 1 : p.text[0] === ')' || p.text === ',1)' ? 0 : p.cut ? 1 : 2);
     puts.sort((x, y) => x.at - y.at || rank(x) - rank(y) || x.order - y.order || x.n - y.n);
     let out = '', at = 0; const map = []; for (const p of puts) { out += code.slice(at, p.at); map.push([p.at, out.length, p.cut ?? 0, p.text.length]); out += p.text; at = p.at + (p.cut ?? 0); } out += code.slice(at);
     texts.push({ code, out, map }); return out;

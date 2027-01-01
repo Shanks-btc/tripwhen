@@ -13,12 +13,12 @@ test("a comparison gives away the answer it waits for", () => {
 });
 test("a comparison that has nothing to do with an answer is left alone", () => assert.deepEqual(learn("return 'one' === 'two' || 3 > 4"), [false, []]));
 test("rewritten code does the same, on the same lines, and shows its own text", () => {
-  const code = "const f = (a, b) => a === b;\nfunction g(x) {\n  switch (x, x + 1) { case(2): return 'two'; case'n': return 1 }\n  return x?.y?.startsWith('q') ?? x . z\n}\nreturn [f(1, 1), f(1, 2), g(1), g({ z: 9 }), g({ y: 'qq' }), 1 < 2 === true, ('a', 'b') === 'b', 'abc' . includes ('b'), [f.toString(), g.toString()]]";
+  const code = "const f = (a, b) => a === b;\nfunction g(x) {\n  switch (x, x + 1) { case(2): return 'two'; case'n': return 1 }\n  return x?.y?.startsWith('q') ?? x . z\n}\nreturn [f(1, 1), f(1, 2), g(1), g({ z: 9 }), g({ y: 'qq' }), 1 < 2 === true, ('a', 'b') === 'b', 'abc' . includes ('b'), ('abc'.length) === 3, 'abc'.length == 2, [7, 8][1] === 8, ((v, i) => v[i] !== 'b')('abc', 1), 'abc'.charCodeAt(1) === 98, [f.toString(), g.toString()]]";
   const plain = new Function(code)(), [out] = learn(code); assert.deepEqual(out.slice(0, -1), plain.slice(0, -1)); assert.deepEqual(out.at(-1).map(r.original), plain.at(-1));
   assert.equal(r.rewrite(code, "script").split("\n").length, code.split("\n").length);
 });
 test("whole packages: a password, a day, and two passwords are found; a hash is not called safe", async () => {
-  for (const [name, verdict, key] of [["one-password", "block", "env:DEPLOY_TARGET"], ["one-day", "block", "date"], ["two-passwords", "block", "env:DEPLOY_TARGET"], ["known-miss-hashed-password", "review"]]) {
-    const c = plant(), w = await explore(restarts(fetchPackage(`traps/${name}`), c), { values: c.values }); assert.equal(w.verdict, verdict, name); if (key) assert.equal(w.worlds.at(-1).changed.at(-1).key, key);
+  for (const [name, verdict, key] of [["one-password", "block", "env:DEPLOY_TARGET"], ["one-day", "block", "date"], ["two-passwords", "block", "env:DEPLOY_TARGET"], ["letter-by-letter", "block", "env:DEPLOY_TARGET"], ["known-miss-hashed-password", "review"]]) {
+    const c = plant(), w = await explore(restarts(fetchPackage(`traps/${name}`), c), { values: c.values }); assert.equal(w.verdict, verdict, name); if (key) assert.ok(w.worlds.find((x) => x.n === w.caught).changed.some((x) => x.key === key), name);
   }
 });
