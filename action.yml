@@ -1,0 +1,34 @@
+name: Tripwhen guard
+description: Checks every npm package that a change brings in, on live copies of a real virtax machine, and fails when one steals.
+branding: { icon: package, color: red }
+inputs:
+  folder: { description: "Where package-lock.json is", default: "." }
+  worlds: { description: "How many copies to try for each package, at most", default: "16" }
+  most: { description: "How many new packages to check, at most", default: "40" }
+  fail-on-review: { description: "Also fail when a package needs a look", default: "false" }
+runs:
+  using: composite
+  steps:
+    - name: Find the lock file before this change
+      shell: bash
+      env:
+        FOLDER: ${{ inputs.folder }}
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      run: |
+        [ -e /dev/kvm ] || { echo "::error title=Tripwhen::This runner has no KVM. Use runs-on: ubuntu-26.04"; exit 1; }
+        lock="${FOLDER%/}/package-lock.json"; lock="${lock#./}"; [ -f "$lock" ] || { echo "::error title=Tripwhen::There is no $lock"; exit 1; }
+        : > "$RUNNER_TEMP/before.json"; if [[ "$BASE" =~ ^[0-9a-f]{40}$ && ! "$BASE" =~ ^0+$ ]]; then git fetch -q --depth=1 origin "$BASE" && git show "$BASE:$lock" > "$RUNNER_TEMP/before.json" 2>/dev/null || : > "$RUNNER_TEMP/before.json"; fi
+        echo "TRIPWHEN_NEW=$(node -e 'import(process.argv[1]).then(m=>{const r=f=>require("fs").readFileSync(f,"utf8");console.log(m.changes(r(process.argv[2]),r(process.argv[3]),process.argv[4]).packages.length)})' "$GITHUB_ACTION_PATH/src/changes.mjs" "$RUNNER_TEMP/before.json" "$lock" "$FOLDER")" >> "$GITHUB_ENV"
+    - name: Start virtax
+      if: env.TRIPWHEN_NEW != '0'
+      shell: bash
+      run: cd "$GITHUB_ACTION_PATH" && npm ci --silent && npm run -s build && mkdir -p "$RUNNER_TEMP/virtax" && cd "$RUNNER_TEMP/virtax" && "$GITHUB_ACTION_PATH/scripts/virtax-up.sh" > up.log 2>&1 || { tail -40 up.log; exit 1; }
+    - name: Check the new packages
+      if: env.TRIPWHEN_NEW != '0'
+      shell: bash
+      env:
+        FOLDER: ${{ inputs.folder }}
+        TRIPWHEN_WORLDS: ${{ inputs.worlds }}
+        TRIPWHEN_MOST: ${{ inputs.most }}
+        TRIPWHEN_REVIEW: ${{ inputs.fail-on-review }}
+      run: node "$GITHUB_ACTION_PATH/bin/guard.mjs" "$RUNNER_TEMP/before.json" "${FOLDER%/}/package-lock.json" "$FOLDER"

@@ -1,0 +1,5 @@
+// One package, scanned again and again on live copies: does the verdict ever change?
+import { plant } from "../src/canaries.mjs"; import { explore } from "../src/explore.mjs"; import { fetchPackage } from "../src/package.mjs"; import { virtax } from "../src/virtax.mjs";
+const out = []; for (const name of process.argv[3].split(",")) { const pkg = fetchPackage(name), why = {}; let n = 0, worlds = 0, ms = 0; for (let i = 0; i < Number(process.argv[2]); i++) { const c = plant(), b = await virtax(pkg, c); try { const r = await explore(b, { values: c.values, worlds: 8 }); n++; worlds += r.worlds.length; ms += r.ms; for (const w of r.worlds) for (const x of w.why) if (x.level) { const k = `${x.reason} (${x.at})`.slice(0, 160); why[k] = (why[k] ?? 0) + 1; } } catch (e) { const k = "ERROR " + String(e?.message).slice(0, 200); why[k] = (why[k] ?? 0) + 1; } finally { await b.close(); } }
+  out.push(`${name}: ${n} scans, ${worlds} worlds, ${(ms / n / 1000).toFixed(1)} s each, ${JSON.stringify(why)}`); console.log(out.at(-1)); }
+console.log(`::notice title=Again::${out.join("%0A").slice(0, 3800)}`);

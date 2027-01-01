@@ -1,0 +1,11 @@
+# The guard, as any project would use it. Here it watches examples/shop.
+name: guard
+on: { pull_request: { paths: ['examples/shop/package-lock.json'] } }
+permissions: { contents: read }
+jobs:
+  tripwhen:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with: { folder: examples/shop }
