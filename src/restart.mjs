@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn } from "node:child_process"; import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
@@ -17,7 +17,7 @@ export function restarts(pkg, canaries, { docker = false, limit = 60_000 } = {})
     const base = docker ? "/w" : top;
     writeFileSync(at("empty"), ""); writeFileSync(at("answers.json"), JSON.stringify(answers));
     writeFileSync(at("plan.json"), JSON.stringify({ ...pkg, canaries })); writeFileSync(at("canaries.json"), JSON.stringify({ env: canaries.env, files: Object.keys(canaries.home).map((f) => `${base}/home/${f}`) }));
-    const args = [`${base}/guest/stage.cjs`, `${base}/tc`, `${base}/project`, `${base}/home`], id = "world-" + process.pid + "-" + stats.starts;
+    const args = [`${base}/guest/stage.cjs`, `${base}/tc`, `${base}/project`, `${base}/home`], id = "world-" + randomUUID();
     const child = docker ? spawn("docker", ["run", "--rm", "--name", id, "--network", "none", "--user", `${process.getuid()}`, "-v", `${top}:/w`, "node:22-bookworm-slim", "node", ...args], { stdio: "ignore" })
       : spawn(process.execPath, args, { stdio: "ignore", detached: true });
     const until = Date.now() + limit; let over = false; child.on("exit", () => { over = true; }); child.on("error", () => { over = true; });

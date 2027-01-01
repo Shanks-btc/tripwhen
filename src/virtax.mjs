@@ -37,8 +37,10 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
         const said = await sh(machine, `n=0; while [ $n -lt ${limit * 50} ]; do [ -e /tc/done ] && { echo done; exit; }; [ -e /tc/ask.json ] && [ ! -e /tc/answer.json ] && { cat /tc/ask.json; exit; }; n=$((n+1)); sleep .02; done; echo late`);
         return said.trim() === "done" ? { type: "done" } : said.trim() === "late" ? { type: "too long" } : { type: "ask", question: JSON.parse(said) };
       },
-      async freeze() { const t = performance.now(), point = await client.machine.capture(machine, { name: "question" }); stats.frozen++; stats.captureMs.push(ms(t)); points.add(point); return point; },
-      async answer(key, value) { await steady(() => client.machine.fs.write(machine, "/tc/answer.tmp", JSON.stringify({ key, value }))); await sh(machine, "mv /tc/answer.tmp /tc/answer.json; n=0; while [ -e /tc/answer.json ] && [ $n -lt 3000 ]; do n=$((n+1)); sleep .01; done"); },
+      // A capture is agreed on before it is taken. The package must not get its answer until it is taken, or the copy is of a
+      // moment after the question.
+      async freeze() { const t = performance.now(), point = await client.machine.capture(machine, { name: "question" }, { wait: true }); stats.frozen++; stats.captureMs.push(ms(t)); points.add(point); return point; },
+      async answer(key, value) { await steady(() => client.machine.fs.write(machine, "/tc/answer.tmp", JSON.stringify({ key, value }))); await sh(machine, "mv /tc/answer.tmp /tc/answer.json; n=0; while [ -e /tc/answer.json ] && [ $n -lt 3000 ]; do n=$((n+1)); sleep .01; done; [ ! -e /tc/answer.json ] || { echo the answer was not taken >&2; exit 1; }"); },
       async events() { return (await sh(machine, "cat /tc/events.jsonl 2>/dev/null || true")).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)); },
       async stop() { const left = gone(machine); left.catch(() => {}); leaving.push(left); },
     };
@@ -62,7 +64,9 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
       const t = performance.now(); stats.starts++;
       // A net's way out is not taken over from the point, so it is closed again here.
       const machine = await make({ name: "tripwhen copy", from: await client.image.point(point), devices: [net()] });
-      const run = on(machine); await run.answer(key, value); stats.forkMs.push(ms(t)); return run;
+      const run = on(machine);
+      const held = JSON.parse(await sh(machine, "[ ! -e /tc/answer.json ] && cat /tc/ask.json || echo null")); if (held?.key !== key) throw new Error(`the copy is not at the question "${key}", but at "${held?.key}"`);
+      await run.answer(key, value); stats.forkMs.push(ms(t)); return run;
     },
     async forget(point) { points.delete(point); await client.point.remove(point).catch(() => {}); },
     async close() { await Promise.allSettled(leaving); for (const m of [...machines]) await gone(m).catch(() => {}); for (const p of points) await client.point.remove(p).catch(() => {}); await client.network.remove(network).catch(() => {}); await client.close(); },
