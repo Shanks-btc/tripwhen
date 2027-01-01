@@ -13,7 +13,7 @@
 @font-face{font-family:"JetBrains Mono";src:url(mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
 :root{color-scheme:light;--ground:#eef0f1;--sheet:#fff;--ink:#14181b;--soft:#4c565d;--line:#cfd5d8;--red:#cf1f0c;--green:#0a6a45;--kraft:#c9a274;--night:#14181b;--nightsoft:#b4bdc2;--nightline:#3a4349}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:20px}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 17px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-weight:600;letter-spacing:-.025em;text-wrap:balance;margin:0}
 h2{font-size:clamp(32px,4.4vw,52px);line-height:1.06}
@@ -25,50 +25,81 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
 .lead{color:var(--soft);font-size:19px;max-width:58ch;margin-top:18px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;font:600 16px/1 "Instrument Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer}
 .btn.plain{background:var(--sheet);color:var(--ink);border-color:#aab3b8}
-.btn:hover{background:#2b3338}.btn.plain:hover{background:#f5f7f7;border-color:var(--ink)}
+.btn{transition:transform .18s,background .18s,border-color .18s,box-shadow .18s}.btn:hover{background:#2b3338;transform:translateY(-2px);box-shadow:0 6px 0 -2px #14181b30}.btn:active{transform:none;box-shadow:none}.btn.plain:hover{background:#f5f7f7;border-color:var(--ink)}
 :focus-visible{outline:3px solid #1a63d8;outline-offset:3px}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .6s,transform .6s cubic-bezier(.2,.8,.2,1);transition-delay:var(--d,0s)}.rv.in{opacity:1;transform:none}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<style>
+.bar{position:sticky;top:0;z-index:20;background:var(--ground);border-bottom:1px solid transparent;transition:border-color .2s}
+.bar.down{border-color:#b9c1c5}
+.bar .wrap{display:flex;align-items:center;gap:12px;padding-block:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.02em;text-decoration:none;margin-right:auto}
+.logo svg{width:28px;height:28px;overflow:visible}.logo .lid{transition:transform .3s;transform-origin:14px 12px}.logo:hover .lid{transform:translateY(-3px) scale(1.06)}
+.burger{width:52px;height:48px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);padding:0;cursor:pointer;position:relative;z-index:32;flex:none;transition:background .2s}
+.burger:hover{background:#2b3338}
+.burger i{position:absolute;left:15px;width:20px;height:2px;border-radius:2px;background:#fff;transition:transform .3s,opacity .2s,width .25s}
+.burger i:nth-child(1){top:16px}.burger i:nth-child(2){top:22px;width:14px}.burger i:nth-child(3){top:28px}
+.burger:hover i:nth-child(2){width:20px}
+.burger[aria-expanded=true] i:nth-child(1){transform:translateY(6px) rotate(45deg)}.burger[aria-expanded=true] i:nth-child(2){opacity:0}.burger[aria-expanded=true] i:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+.shade{position:fixed;inset:0;z-index:30;background:#14181b80;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.menu{position:fixed;inset:0 0 0 auto;z-index:31;width:min(480px,100%);background:var(--night);color:#fff;padding:96px clamp(20px,6vw,48px) 32px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;visibility:hidden;transform:translateX(100%);transition:transform .38s cubic-bezier(.2,.8,.2,1),visibility .38s}
+.open .shade{opacity:1;visibility:visible}.open .menu{transform:none;visibility:visible}
+.open .burger{background:#fff;border-color:#fff}.open .burger i{background:var(--ink)}
+.open .bar{z-index:33;background:none;border-color:transparent;pointer-events:none}.open .bar .logo,.open .bar .btn{visibility:hidden}.open .burger{pointer-events:auto}
+.menu a.go{display:block;text-decoration:none;padding:15px 0;border-bottom:1px solid var(--nightline);opacity:0;transform:translateX(28px);transition:opacity .35s,transform .35s,padding .2s;transition-delay:0s}
+.open .menu a.go{opacity:1;transform:none;transition-delay:calc(.08s + var(--i)*.045s),calc(.08s + var(--i)*.045s),0s}
+.menu a.go b{display:block;font-size:clamp(23px,3.6vh,29px);font-weight:600;letter-spacing:-.02em;line-height:1.15}.menu a.go span{display:block;color:var(--nightsoft);font-size:15px;margin-top:3px}
+.menu a.go:hover{padding-left:12px;border-color:#fff}
+.menu .btn{margin-top:28px;background:#fff;color:var(--ink);border-color:#fff}.menu .btn:hover{background:var(--kraft);border-color:var(--kraft)}
+@media(max-height:620px){.menu{padding-top:72px}.menu a.go{padding:9px 0}.menu a.go span{display:none}.menu .btn{margin-top:16px}}
+.bar .btn{white-space:nowrap}@media(max-width:480px){.bar .btn{display:none}}
+</style>
+<div class="bar" id="bar"><div class="wrap">
+<a class="logo" href="#top"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 12h18v12H5z" fill="#c9a274"/><path d="M5 12h18v4H5z" fill="#cf1f0c"/><path class="lid" d="M5 12 1 6h9l4 6zM23 12l4-6h-9l-4 6z" fill="#14181b"/></svg>Tripwhen</a>
+<a class="btn plain" href="https://github.com/Shanks-btc/tripwhen">View the code</a>
+<button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
+</div></div>
+<div class="shade" id="shade"></div>
+<nav class="menu" id="menu" aria-label="Main" inert>
+<a class="go" style="--i:0" href="#replay"><b>Replay a scan</b><span>Watch one package show two faces</span></a>
+<a class="go" style="--i:1" href="#results"><b>Results</b><span>Live copies against Docker</span></a>
+<a class="go" style="--i:2" href="#how"><b>How it works</b><span>Freeze, copy, compare</span></a>
+<a class="go" style="--i:3" href="#misses"><b>Limits</b><span>What still gets through</span></a>
+<a class="go" style="--i:4" href="#try"><b>Try it</b><span>Three commands</span></a>
+<a class="btn" href="https://github.com/Shanks-btc/tripwhen">View the code on GitHub</a>
+</nav>
 
 <style>
 .top{position:relative;overflow:clip;border-bottom:1px solid var(--line)}
-nav{position:relative;z-index:3;display:flex;align-items:center;gap:30px;padding-block:20px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.02em;text-decoration:none;margin-right:auto}
-.logo svg{width:28px;height:28px}
-nav a.l{text-decoration:none;font-weight:500;font-size:16px;padding-block:10px}nav a.l:hover{text-decoration:underline}
-nav .btn{min-height:44px}
 @media(min-width:961px){.scene{width:min(100%,max(500px,(100vh - 150px)*1.25));justify-self:end}}
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:center;padding-block:12px 40px}
 .say{position:relative;z-index:2}
 h1{font-size:clamp(36px,4.1vw,58px);line-height:1.02;letter-spacing:-.035em}
 .say .lead{font-size:18px;line-height:1.5;margin-top:14px}.say .lead+.lead{margin-top:10px}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.say>*{animation:rise .6s cubic-bezier(.2,.8,.2,1) backwards}.say>:nth-child(2){animation-delay:.08s}.say>:nth-child(3){animation-delay:.16s}.say>:nth-child(4){animation-delay:.24s}.say>:nth-child(5){animation-delay:.32s}
 .why{list-style:none;margin:24px 0 0;padding:16px 0 0;border-top:1px solid #b9c1c5;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;font-size:15px;line-height:1.45;color:var(--soft)}.why b{color:var(--ink);font-weight:600}
-.scene{position:relative;aspect-ratio:5/4;margin-right:calc(-1*max(0px,(100vw - 1240px)/2 - 20px));max-width:900px}
+@media(hover:hover){.scene{cursor:ew-resize}}.scene{position:relative;aspect-ratio:5/4;margin-right:calc(-1*max(0px,(100vw - 1240px)/2 - 20px));max-width:900px}
 .scene img{position:absolute;inset:0;width:100%;height:100%;display:block}
 .scene .after{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
 .beam{position:absolute;inset:0;overflow:clip;pointer-events:none}
 .beam::before{content:"";position:absolute;inset:0 auto 0 calc(var(--x) - 110px);width:110px;background:linear-gradient(to left,#cf1f0c38,#cf1f0c00);border-right:2px solid var(--red)}
 .beam.off{opacity:0;transition:opacity .5s}
-.pin{position:absolute;transform:translate(-50%,-100%);background:var(--sheet);border:1px solid #b9c1c5;border-radius:6px;padding:6px 11px 7px;font-size:15px;line-height:1.25;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .25s}
-.pin.on{opacity:1}.pin small{display:block;font-size:14px;font-weight:500;color:var(--green)}
+.pin{position:absolute;transform:translate(-50%,calc(-100% + 14px)) scale(.92);background:var(--sheet);border:1px solid #b9c1c5;border-radius:6px;padding:6px 11px 7px;font-size:15px;line-height:1.25;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+.pin.on{opacity:1;transform:translate(-50%,-100%)}.pin small{display:block;font-size:14px;font-weight:500;color:var(--green)}
 .pin.bad{background:var(--red);border-color:var(--red);color:#fff}.pin.bad small{color:#fff}.pin.bad{left:53%!important;top:86%!important}
 .note{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;position:absolute;left:2%;bottom:1%;width:58%;font-size:15px;color:var(--soft);line-height:1.4}
 .again{background:none;border:0;padding:0;min-height:44px;font:600 15px "Instrument Sans",system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:var(--ink)}
 @media(max-width:960px){.hero{grid-template-columns:minmax(0,1fr);padding-top:24px}.scene{margin:18px auto 0;width:100%;max-width:720px;margin-bottom:64px}.note{left:0;width:100%;bottom:-56px}h1{font-size:clamp(38px,8vw,60px)}}
 @media(min-width:961px) and (max-width:1379px){.note{bottom:-38px;width:80%}.hero{padding-bottom:60px}}
-@media(max-width:720px){nav a.l{display:none}}
 @media(max-width:560px){.pin{font-size:13px;padding:4px 7px 5px;border-radius:5px}.pin small{font-size:13px}.pin.bad{left:50%!important;top:92%!important}.scene{width:calc(100% + 24px);margin-inline:-12px;margin-bottom:84px}.note{bottom:-84px;padding-inline:12px}.acts .btn{flex:1 1 auto}}
 </style>
 <header class="top" id="top">
 <div class="wrap">
-<nav aria-label="Main">
-<a class="logo" href="#top"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 12h18v12H5z" fill="#c9a274"/><path d="M5 12h18v4H5z" fill="#cf1f0c"/><path d="M5 12 1 6h9l4 6zM23 12l4-6h-9l-4 6z" fill="#14181b"/></svg>Tripwhen</a>
-<a class="l" href="#replay">Replay</a><a class="l" href="#results">Results</a><a class="l" href="#how">How it works</a><a class="l" href="#misses">Limits</a>
-<a class="btn plain" href="https://github.com/Shanks-btc/tripwhen">View the code</a>
-</nav>
 <div class="hero">
 <div class="say">
 <h1>Catch the npm package that only steals on your build server</h1>
@@ -102,7 +133,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;b
 input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff}
 #tree{display:block;width:100%;height:430px}
 #tree text{font:500 16px "Instrument Sans",system-ui,sans-serif;fill:#fff}#tree .q{font-weight:600}#tree .s{fill:var(--nightsoft)}#tree .r{fill:#ff8a7a;font-weight:600}
-#tree path{fill:none;stroke-width:3}#tree g{transition:opacity .35s}
+#tree path{fill:none;stroke-width:3}#tree .new path{stroke-dasharray:1;animation:draw .8s ease-out}#tree .new circle,#tree .new text{animation:show .5s .35s backwards}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes show{from{opacity:0}}#tree .hit{animation:hit 1.1s ease-out infinite}@keyframes hit{from{r:8;opacity:.9}to{r:24;opacity:0}}#tree g{transition:opacity .35s}
 .proof{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:44px;padding-top:22px;border-top:1px solid var(--nightline);color:var(--nightsoft);font-size:16px}.proof a{color:#fff}
 @media(max-width:960px){.play{grid-template-columns:minmax(0,1fr)}.step{min-height:130px}}
 @media(max-width:560px){#tree{height:400px}#tree text{font-size:14px}.step{min-height:168px}}
@@ -123,16 +154,16 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 <style>
 .duel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px);margin-top:52px}
 .duel .big{color:var(--ink);font-size:clamp(56px,8vw,104px);font-weight:600;letter-spacing:-.05em;line-height:1}.duel .big span{font-size:.34em;letter-spacing:-.02em;color:var(--soft);font-weight:500}
-.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:22px 0 16px}.cells i{aspect-ratio:1.25;border-radius:3px;background:#d4d9dc}.cells i.k{background:var(--green)}
+.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:22px 0 16px}.cells i{aspect-ratio:1.25;border-radius:3px;background:#d4d9dc}.cells i{transition:background .3s,transform .3s;transition-delay:calc(var(--n)*22ms)}.cells.wait i{background:#d4d9dc!important;transform:scale(.7)}.cells i.k{background:var(--green)}
 .duel .d .cells i.k{background:#6d787f}.duel p{color:var(--soft)}.duel strong{color:var(--ink);font-weight:600}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #aab3b8;margin-top:64px}
 .facts div{padding:22px 24px 0 0}.facts div+div{padding-left:24px;border-left:1px solid var(--line)}
-.facts b{display:block;font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin-bottom:8px}.facts p{font-size:16px;color:var(--soft)}
+.facts div{transition:background .2s}.facts div:hover b{color:var(--green)}.facts b{transition:color .2s}.facts b{display:block;font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin-bottom:8px}.facts p{font-size:16px;color:var(--soft)}
 .fair{margin-top:44px;max-width:72ch;font-size:17px}
 .real{margin-top:72px;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(20px,5vw,72px)}
 .real p{color:var(--soft);margin-top:10px}
 .pk{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
-.pk li{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-weight:600}.pk span{font-weight:500;color:var(--green)}.pk .w span{color:#8a4b00}
+.pk li{transition:padding .2s,background .2s}.pk li:hover{background:#fff;padding-inline:12px}.pk li{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-weight:600}.pk span{font-weight:500;color:var(--green)}.pk .w span{color:#8a4b00}
 @media(max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px}.facts div:nth-child(3){padding-left:0;border-left:0}.real{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.duel{grid-template-columns:minmax(0,1fr)}.cells{gap:5px}.pk{grid-template-columns:minmax(0,1fr)}.facts b{font-size:28px}.facts div{padding-right:14px}.facts div+div{padding-left:14px}.facts div:nth-child(3){padding-left:0}}
 </style>
@@ -161,7 +192,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 <style>
 .white{background:var(--sheet);border-block:1px solid var(--line)}
 .three{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
-.three .pic{aspect-ratio:16/10;background-color:var(--ground);background-repeat:no-repeat;border-radius:6px;margin-bottom:20px}
+.three .pic{aspect-ratio:16/10;background-color:var(--ground);background-repeat:no-repeat;border-radius:6px;transition:transform .6s cubic-bezier(.2,.8,.2,1)}.three .win{overflow:hidden;border-radius:6px;margin-bottom:20px}.three li:hover .pic{transform:scale(1.07)}
 .three p{color:var(--soft);margin-top:8px}
 @media(max-width:800px){.three{grid-template-columns:minmax(0,1fr);gap:40px;max-width:560px}}
 </style>
@@ -169,16 +200,16 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 <div class="wrap">
 <h2>Freeze, copy, compare</h2>
 <ol class="three">
-<li><div class="pic" style="background-image:url(closed.webp);background-size:270%;background-position:29% 82%"></div><h3>Freeze the question</h3><p>A watcher sits below every program the package starts, in any language. When one asks for the date, the computer's name or a build variable, the whole machine can be frozen right there.</p></li>
-<li><div class="pic" style="background-image:url(closed.webp);background-size:100%;background-position:50% 30%"></div><h3>Copy the moment</h3><p>virtax copies the machine while it is running, memory and all. Freezing takes about 0.4 seconds and a copy starts in about 0.3. Each copy hears another answer.</p></li>
-<li><div class="pic" style="background-image:url(open.webp);background-size:128%;background-position:100% 97%"></div><h3>Compare what they do</h3><p>Every copy holds fake keys and a fake network. If one sends a key out, the package is blocked, and you get the exact answers that set it off.</p></li>
+<li><div class="win"><div class="pic" style="background-image:url(closed.webp);background-size:270%;background-position:29% 82%"></div></div><h3>Freeze the question</h3><p>A watcher sits below every program the package starts, in any language. When one asks for the date, the computer's name or a build variable, the whole machine can be frozen right there.</p></li>
+<li><div class="win"><div class="pic" style="background-image:url(closed.webp);background-size:100%;background-position:50% 30%"></div></div><h3>Copy the moment</h3><p>virtax copies the machine while it is running, memory and all. Freezing takes about 0.4 seconds and a copy starts in about 0.3. Each copy hears another answer.</p></li>
+<li><div class="win"><div class="pic" style="background-image:url(open.webp);background-size:128%;background-position:100% 97%"></div></div><h3>Compare what they do</h3><p>Every copy holds fake keys and a fake network. If one sends a key out, the package is blocked, and you get the exact answers that set it off.</p></li>
 </ol>
 </div>
 </section>
 
 <style>
 .miss{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px)}
-.miss ul{list-style:none;margin:0;padding:0;border-top:1px solid #aab3b8}.miss li{padding:20px 0;border-bottom:1px solid var(--line)}.miss li p{color:var(--soft);margin-top:4px}
+.miss ul{list-style:none;margin:0;padding:0;border-top:1px solid #aab3b8}.miss li{transition:padding .2s,border-color .2s}.miss li:hover{padding-left:14px;border-color:var(--ink)}.miss li{padding:20px 0;border-bottom:1px solid var(--line)}.miss li p{color:var(--soft);margin-top:4px}
 @media(max-width:860px){.miss{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="band" id="misses">
@@ -226,6 +257,17 @@ const sweep=()=>{cancelAnimationFrame(raf);const el=[...document.querySelectorAl
  if(still){set(100);$('beam').classList.add('off');return}
  $('beam').classList.remove('off');let t0;const f=t=>{t0??=t;const k=Math.min(1,(t-t0-500)/3200);set(Math.max(0,k)*100);if(k<1)raf=requestAnimationFrame(f);else $('beam').classList.add('off')};set(0);raf=requestAnimationFrame(f)};
 $('again').onclick=sweep;sweep();
+// point at the boxes to move the line yourself
+if(matchMedia('(hover:hover)').matches){const sc=$('scene');let busy=0;const put=x=>{sc.style.setProperty('--x',x+'%');document.querySelectorAll('.pin').forEach((e,i)=>e.classList.toggle('on',x>pins[i][0]+9))};
+ sc.onpointermove=e=>{if(!$('beam').classList.contains('off')&&!busy||e.target.closest('button'))return;busy=1;cancelAnimationFrame(raf);$('beam').classList.remove('off');const b=sc.getBoundingClientRect();put(Math.max(0,Math.min(100,(e.clientX-b.left)/b.width*100)))};
+ sc.onpointerleave=()=>{if(!busy)return;busy=0;const a=parseFloat(sc.style.getPropertyValue('--x'));let t0;const f=t=>{t0??=t;const k=Math.min(1,(t-t0)/500);put(a+(100-a)*k);if(k<1)raf=requestAnimationFrame(f);else $('beam').classList.add('off')};raf=requestAnimationFrame(f)}}
+// menu
+const root=document.documentElement,menu=on=>{root.classList.toggle('open',on);$('burger').setAttribute('aria-expanded',on);$('burger').setAttribute('aria-label',on?'Close menu':'Menu');$('menu').inert=!on;document.body.style.overflow=on?'hidden':'';if(on)$('menu').querySelector('a').focus({preventScroll:true})};
+$('burger').onclick=()=>menu(!root.classList.contains('open'));$('shade').onclick=()=>menu(false);
+$('menu').onclick=e=>{if(e.target.closest('a'))menu(false)};
+addEventListener('keydown',e=>{if(!root.classList.contains('open'))return;if(e.key=='Escape'){menu(false);$('burger').focus()}
+ if(e.key=='Tab'){const l=[$('burger'),...$('menu').querySelectorAll('a')],i=l.indexOf(document.activeElement),n=(i+(e.shiftKey?-1:1)+l.length)%l.length;e.preventDefault();l[n].focus()}});
+const down=()=>$('bar').classList.toggle('down',scrollY>8);addEventListener('scroll',down,{passive:true});down();
 
 // replay
 const steps=[['The install starts','npm runs the package\'s own install script, <code>sh setup.sh</code>.'],
@@ -234,22 +276,26 @@ const steps=[['The install starts','npm runs the package\'s own install script, 
 ['Four copies behave','They finish quietly. An ordinary sandbox gets only the first of these, and calls the package clean.'],
 ['One copy opens up','On a build server, 45 days ahead, it starts <code>perl setup.pl</code> and reads the npm token in <code>~/.npmrc</code>.'],
 ['Blocked','It sends the token to <code>203.0.113.9</code>, which is our fake network. Now we know both conditions that set it off.']];
-const draw=()=>{const s=$('tree'),W=s.clientWidth,H=s.clientHeight,n=W<600,t=W<330,a=n?60:124,b=W*(W<350?.39:.42),c=W*(W<350?.58:n?.64:.68),n1=+$('scrub').value;
+let drawn=-1;const draw=()=>{const s=$('tree'),W=s.clientWidth,H=s.clientHeight,n=W<600,t=W<330,a=n?60:124,b=W*(W<350?.39:.42),c=W*(W<350?.58:n?.64:.68),n1=+$('scrub').value;
  const ys=[.1,.3,.5,.72,.92].map(v=>v*H-(n?4:0)),top=ys[1],bot=(ys[3]+ys[4])/2,mid=(top+bot)/2,G='#8fa09a',R='#ff5a45',N='#8b979e';
  const curve=(x,y,X,Y)=>`M${x} ${y}C${(x+X)/2} ${y} ${(x+X)/2} ${Y} ${X} ${Y}`;
  const dot=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="${n?6:8}" fill="${c}" stroke="#14181b" stroke-width="3"/>`;
- const g=(k,h)=>`<g opacity="${n1>=k?1:n1==k-1?.0:0}">${h}</g>`,hot=n1>=4;
+ const g=(k,h)=>n1<k?'':`<g class="${n1==k&&drawn!=n1?'new':''}">${h.replaceAll('<path','<path pathLength="1"')}</g>`,hot=n1>=4;
  const leaf=(i,l)=>{const bad=i==4,y=ys[i],from=i<3?top:bot;return g(2,`<path d="${curve(b,from,c,y)}" stroke="${bad&&hot?R:N}"/>${dot(c,y,bad&&hot?R:n1>=3&&!bad?'#4fb98a':'#fff')}<text x="${c+(n?12:20)}" y="${y+(n1>=3?-3:5)}">${l}</text>`)+(bad?g(4,`<text class="r" x="${c+(n?12:20)}" y="${y+17}">${n1>=5?(n?'Sent the token':'Sent the npm token'):(n?'Reads the token':'Reads the npm token')}</text>`):g(3,`<text class="s" x="${c+(n?12:20)}" y="${y+17}">Behaves</text>`))};
  s.innerHTML=g(1,`<path d="${curve(a,mid,b,top)}" stroke="${N}"/><path d="${curve(a,mid,b,bot)}" stroke="${hot?R:N}"/><text x="${b+(n?6:14)}" y="${top-16}" text-anchor="end">${n?'CI: no':'Not a build server'}</text><text x="${b}" y="${bot+30}" text-anchor="middle">${n?'CI: yes':'Build server'}</text>${dot(b,top,'#fff')}${dot(b,bot,hot?R:'#fff')}`)
  +['Today',45,400,'Today',45].map((l,i)=>leaf(i,+l?(t?`+${l} days`:`${l} days ahead`):l)).join('')+dot(a,mid,'#fff')+`<text class="q" x="0" y="${mid+5}">${n?'Install':'Install starts'}</text>`;
- $('st').textContent=steps[n1][0];$('sp').innerHTML=steps[n1][1]};
+ if(n1==5)s.innerHTML+=`<circle class="hit" cx="${c}" cy="${ys[4]}" r="8" fill="none" stroke="${R}" stroke-width="2"/>`;drawn=n1;$('st').textContent=steps[n1][0];$('sp').innerHTML=steps[n1][1]};
 let timer;const stop=()=>{clearInterval(timer);timer=0;$('go').textContent='Replay'};
 const play=()=>{if(timer){stop();return}$('scrub').value=0;draw();$('go').textContent='Pause';timer=setInterval(()=>{const v=+$('scrub').value+1;$('scrub').value=v;draw();if(v>=5)stop()},2600)};
 $('go').onclick=play;$('scrub').oninput=()=>{stop();draw()};
 const ro=new ResizeObserver(draw);ro.observe($('tree'));draw();
 if(!still){const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){io.disconnect();play()}},{threshold:.5});io.observe($('tree'))}
 
-const cells=(i,k)=>$(i).innerHTML=Array.from({length:40},(_,j)=>`<i class="${j<k?'k':''}"></i>`).join('');cells('c1',40);cells('c2',24);
+const cells=(i,k)=>$(i).innerHTML=Array.from({length:40},(_,j)=>`<i style="--n:${j}" class="${j<k?'k':''}"></i>`).join('');cells('c1',40);cells('c2',24);
+// things arrive as you reach them
+if(!still){const seen=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;seen.unobserve(e.target);e.target.classList.add('in');e.target.classList.remove('wait');const b=e.target.querySelector(':scope>.big');if(b){const n=b.firstChild,to=parseInt(n.data);let t0;const f=t=>{t0??=t;const k=Math.min(1,(t-t0)/1000);n.data=Math.round(to*k)+' ';if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}}),{rootMargin:'0px 0px -8% 0px'});
+ document.querySelectorAll('section h2,section .lead,.duel>div,.facts>div,.fair,.real>div,.pk li,.three li,.miss li,.label').forEach(e=>{if(e.getBoundingClientRect().top<innerHeight)return;e.classList.add('rv');e.style.setProperty('--d',e.matches('.facts>div,.pk li,.three li,.miss li')?[...e.parentNode.children].indexOf(e)*.07+'s':'0s');seen.observe(e)});
+ document.querySelectorAll('.cells').forEach(e=>{if(e.getBoundingClientRect().top>innerHeight){e.classList.add('wait');seen.observe(e)}})}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('cmd').textContent);$('said').textContent='Copied'}catch{getSelection().selectAllChildren($('cmd'));$('said').textContent='Selected. Press Ctrl+C to copy'}};
 }
 </script>
