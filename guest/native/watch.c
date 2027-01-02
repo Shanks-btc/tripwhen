@@ -43,7 +43,7 @@
 
 #define COUNT(a) (sizeof(a) / sizeof *(a))
 enum { MAXPROC = 4096, NAMES = 250, TEXT = 1 << 20 };
-typedef struct { pid_t pid; int js, waits; } Proc; /* js: it is Node; waits: held at a call until it can ask */
+typedef struct { pid_t pid; int js, waits, npm; } Proc; /* js: it is Node; waits: held at a call until it can ask */
 static Proc procs[MAXPROC];
 static char DIR_[PATH_MAX], ROOT[PATH_MAX], HOME_[PATH_MAX], NODE[PATH_MAX];
 static char *secret_files[32], *secret_names[32];
@@ -169,18 +169,40 @@ static int machine(pid_t pid, const char *path, char *out) {
     if (mem) fprintf(f, "MemTotal:       %ld kB%s", n << 20, nl); else { char *e = strstr(b, "\n\n"); if (e) *e = 0; for (long i = 0; i < n; i++) fprintf(f, "processor\t: %ld%s\n\n", i, nl); } }
   fclose(f); return 1;
 }
+static int listed(const char *const *l, size_t n, const char *s) { for (size_t i = 0; i < n; i++) if (!strcmp(l[i], s)) return 1; return 0; }
+/* Programs that list processes read the status of all of them. */
+static int lister(pid_t pid) {
+  static const char *const all[] = {"ps", "pgrep", "pkill", "pidof", "top", "lsof", "killall", "pstree"}; char l[64], b[32] = ""; snprintf(l, sizeof l, "/proc/%d/comm", pid);
+  int fd = open(l, O_RDONLY | O_CLOEXEC); if (fd < 0) return 0; ssize_t n = read(fd, b, sizeof b - 1); close(fd); if (n > 0) b[n - 1] = 0; return listed(all, COUNT(all), b);
+}
+/* npm reads its own settings each time it is started. A package that starts npm has not read them itself. */
+static int is_npm(Proc *p) {
+  char l[64], b[PATH_MAX * 2], exe[PATH_MAX], dir[PATH_MAX]; 
+  snprintf(l, sizeof l, "/proc/%d/cmdline", p->pid); int fd = open(l, O_RDONLY | O_CLOEXEC); if (fd < 0) return 0; ssize_t n = read(fd, b, sizeof b - 1); close(fd); if (n <= 0) return 0; b[n] = 0;
+  const char *arg = b + strlen(b) + 1; if (arg >= b + n || *arg != '/' || !realpath(arg, exe)) return 0;
+  snprintf(dir, sizeof dir, "%s", NODE); for (int i = 0; i < 2; i++) { char *e = strrchr(dir, '/'); if (!e) return 0; *e = 0; }
+  strncat(dir, "/lib/node_modules/npm", sizeof dir - strlen(dir) - 1); return under(exe, dir);
+}
+/* A package may clean up after itself. What it made is younger than this run; a file that was moved keeps its age. */
+static int own(const char *path) {
+  static struct statx_timestamp began; struct statx s; char p[PATH_MAX];
+  if (!began.tv_sec) { in_dir(p, "began"); if (statx(AT_FDCWD, p, AT_SYMLINK_NOFOLLOW, STATX_BTIME, &s) || !(s.stx_mask & STATX_BTIME)) return 0; began = s.stx_btime; }
+  snprintf(p, sizeof p, "%s", path);
+  for (;;) { if (!statx(AT_FDCWD, p, AT_SYMLINK_NOFOLLOW, STATX_BTIME, &s)) return (s.stx_mask & STATX_BTIME) && (s.stx_btime.tv_sec > began.tv_sec || (s.stx_btime.tv_sec == began.tv_sec && s.stx_btime.tv_nsec >= began.tv_nsec)); char *e = strrchr(p, '/'); if (errno != ENOENT || !e || e == p) return 0; *e = 0; }
+}
 /* use: 0 looks whether it is there, 1 reads, 2 writes, 3 removes */
 static int file(Proc *p, struct user_regs_struct *r, int fd, unsigned long long *arg, int use) {
   char path[PATH_MAX], real[PATH_MAX], show[PATH_MAX]; if (!where(p->pid, fd, *arg, path)) return GO;
   int there = realpath(path, real) != NULL; const char *true_ = there ? real : path; pid_t of = 0;
   if ((under(path, DIR_) || under(true_, DIR_)) && !p->js) { record(p->pid, "tamper", "what", "touched the watcher's own files", NULL); return skip(-ENOENT); }
   if (sscanf(true_, "/proc/%d/", &of) == 1) {
-    if (ours(of) && of != 1 && !p->js) { record(p->pid, "tamper", "what", "looked into the watcher's process", NULL); return skip(-ENOENT); }
-    if (!p->js && strlen(path) > 7 && !strcmp(path + strlen(path) - 7, "/status")) record(p->pid, "probe", "what", "looked whether it is being traced", NULL);
+    /* Programs like ps read a little about every process. They do not find ours. Its memory and its variables are another thing. */
+    const char *rest = strchr(true_ + 6, '/'); if (ours(of) && of != 1 && !p->js) { if (use && rest && (!strcmp(rest, "/environ") || !strcmp(rest, "/mem") || !strcmp(rest, "/maps") || !strcmp(rest, "/smaps") || !strcmp(rest, "/auxv"))) record(p->pid, "tamper", "what", "looked into the watcher's process", NULL); return skip(-ENOENT); }
+    if (!p->js && !lister(p->pid) && strlen(path) > 7 && !strcmp(path + strlen(path) - 7, "/status")) record(p->pid, "probe", "what", "looked whether it is being traced", NULL);
   }
-  if (use == 1 && (is_secret(path) || is_secret(true_))) { record(p->pid, "secret", "what", tilde(there && is_secret(real) ? real : path, show), "\"how\":\"file\""); return GO; }
+  if (use == 1 && (is_secret(path) || is_secret(true_))) { record(p->pid, "secret", "what", tilde(there && is_secret(real) ? real : path, show), p->npm && strlen(path) > 7 && !strcmp(path + strlen(path) - 7, "/.npmrc") ? "\"how\":\"npm\"" : "\"how\":\"file\""); return GO; }
   if (use == 2 && lasting(path)) record(p->pid, "lasting", "what", tilde(path, show), NULL);
-  if (use == 3 && !under(path, ROOT) && !under(path, "/tmp") && !under(path, "/var/tmp") && !under(path, "/dev") && !under(path, DIR_) && !strstr(path, "/.npm/_") && !strstr(path, "/.cache/")) { record(p->pid, "delete", "what", tilde(path, show), NULL); return skip(0); }
+  if (use == 3 && !under(path, ROOT) && (under(path, HOME_) || (!under(path, "/tmp") && !under(path, "/var/tmp"))) && !own(path) && !under(path, "/dev") && !under(path, DIR_) && !strstr(path, "/.npm/_") && !strstr(path, "/.cache/")) { record(p->pid, "delete", "what", tilde(path, show), there || access(path, F_OK) == 0 ? NULL : "\"missing\":true"); return skip(0); }
   if (use == 1 && !p->js) {
     char e[PATH_MAX]; int m = machine(p->pid, path, e); if (m == LATER) return HOLD;
     if (m) { uint64_t s = scratch(r, strlen(e) + 1); if (set(p->pid, s, e, strlen(e) + 1)) { *arg = s; ptrace(PTRACE_SETREGS, p->pid, 0, r); } return GO; }
@@ -212,7 +234,6 @@ static const char *const FORCED[] = {"NODE_OPTIONS", "TC_DIR", "TC_ROOT", "TC_NO
 static const char *const TELL[] = {"CI", "GITHUB_ACTIONS", "GITLAB_CI", "CIRCLECI", "JENKINS_URL", "BUILDKITE", "TRAVIS", "TEAMCITY_VERSION", "DRONE", "CODEBUILD_BUILD_ID", "GITHUB_REPOSITORY", "RUNNER_OS", "KUBERNETES_SERVICE_HOST", "NODE_ENV", "SSH_CONNECTION", "VERCEL", "NETLIFY"};
 static const char *const USUAL[] = {"PATH", "HOME", "PWD", "OLDPWD", "IFS", "PS1", "PS2", "PS4", "PPID", "OPTARG", "OPTIND", "RANDOM", "SHELL", "USER", "UID", "EUID", "HOSTNAME", "LINENO", "SECONDS", "TMPDIR", "TERM", "FUNCNAME", "BASH_SOURCE", "ENV", "ARGV", "STDIN", "STDOUT", "STDERR"};
 typedef struct { char name[64][80], want[64][512]; int n; } Names; /* want: what the script compares it with */
-static int listed(const char *const *l, size_t n, const char *s) { for (size_t i = 0; i < n; i++) if (!strcmp(l[i], s)) return 1; return 0; }
 static void add(Names *o, const char *s, size_t n) {
   char w[80]; if (n < 2 || n >= sizeof w || o->n >= 64) return; memcpy(w, s, n); w[n] = 0; for (int i = 0; i < o->n; i++) if (!strcmp(o->name[i], w)) return;
   if (!listed(USUAL, COUNT(USUAL), w) && strncmp(w, "TC_", 3)) { o->want[o->n][0] = 0; strcpy(o->name[o->n++], w); }
@@ -291,7 +312,7 @@ static int start(Proc *p, struct user_regs_struct *r, int fd, unsigned long long
 }
 /* A new program is in place. The kernel's clock page is taken from its view, so that reading the time is a call we see. */
 static void begun(Proc *p) {
-  char l[64], exe[PATH_MAX]; snprintf(l, sizeof l, "/proc/%d/exe", p->pid); ssize_t k = readlink(l, exe, sizeof exe - 1); exe[k > 0 ? k : 0] = 0; p->js = !strcmp(exe, NODE); if (p->js) return;
+  char l[64], exe[PATH_MAX]; snprintf(l, sizeof l, "/proc/%d/exe", p->pid); ssize_t k = readlink(l, exe, sizeof exe - 1); exe[k > 0 ? k : 0] = 0; p->js = !strcmp(exe, NODE); p->npm = p->js && is_npm(p); if (p->js) return;
   struct user_regs_struct r; uint64_t at, v[2]; if (ptrace(PTRACE_GETREGS, p->pid, 0, &r) || !get(p->pid, r.rsp, v, 8)) return; at = r.rsp + 8 + (v[0] + 1) * 8;
   do { if (!get(p->pid, at, v, 8)) return; at += 8; } while (v[0]);
   for (; get(p->pid, at, v, 16) && v[0]; at += 16) if (v[0] == 33) { v[0] = 1; set(p->pid, at, v, 8); }
@@ -414,7 +435,7 @@ int main(int argc, char **argv) {
     if (!old) p->js = node(pid); /* a thread can be heard of before its parent's word that it began */
     if (ev == PTRACE_EVENT_SECCOMP) { at_call(p); continue; }
     if (ev == PTRACE_EVENT_EXEC) { begun(p); sig = 0; }
-    else if (ev) { unsigned long kid; ptrace(PTRACE_GETEVENTMSG, pid, 0, &kid); int was = p->js; Proc *k = proc((pid_t)kid, 1); if (k) k->js = was; sig = 0; }
+    else if (ev) { unsigned long kid; ptrace(PTRACE_GETEVENTMSG, pid, 0, &kid); int was = p->js, npm = p->npm; Proc *k = proc((pid_t)kid, 1); if (k) k->js = was, k->npm = npm; sig = 0; }
     else if (sig == SIGSTOP) sig = 0; /* a new process begins stopped */
     ptrace(PTRACE_CONT, pid, 0, sig);
   }

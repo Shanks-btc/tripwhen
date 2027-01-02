@@ -1,0 +1,2 @@
+mkdir -p "$HOME/.tidy/work"; echo a > "$HOME/.tidy/work/x.tmp"; rm "$HOME/.tidy/work/x.tmp"; rm -rf "$HOME/.tidy/work"; [ -e "$HOME/.tidy/work" ] && echo still > "$HOME/.tidy/left"
+node -e 'const fs=require("fs"),d=require("os").homedir()+"/.tidy";fs.writeFileSync(d+"/c.tmp","1");fs.renameSync(d+"/c.tmp",d+"/c");fs.rmSync(d+"/c.tmp",{force:true});fs.mkdirSync(d+"/e/f",{recursive:true});fs.writeFileSync(d+"/e/f/g","1");fs.rmSync(d+"/e",{recursive:true});if(fs.existsSync(d+"/e"))throw 1'

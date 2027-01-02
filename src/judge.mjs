@@ -23,18 +23,19 @@ export function leaked(data, values) {
 export function judge(events, values) {
   const why = []; let level = 0;
   const say = (l, reason, e) => { level = Math.max(level, l); if (!why.some((w) => w.reason === reason)) why.push({ level: l, reason, at: e.at }); };
-  let secretFile, secretEnv;
+  let secretFile, npmFile, secretEnv;
   for (const e of events) {
-    if (e.kind === "secret") { if (e.how === "file") secretFile ??= e; else secretEnv ??= e; }
+    if (e.kind === "secret") { if (e.how === "npm") npmFile ??= e; else if (e.how === "file") secretFile ??= e; else secretEnv ??= e; }
     if (e.kind === "send") {
       const gone = leaked(Buffer.from(e.data, "base64"), values), registry = REGISTRIES.test(e.to);
       if (gone.length) say(registry && gone.every((g) => g === "npm token") ? 1 : 2, `sent the planted ${gone.join(", ")} to ${e.to}`, e);
       else if (secretFile) say(registry ? 1 : 2, `read ${secretFile.what}, then contacted ${e.to}`, e);
+      else if (npmFile) say(1, `had npm read ${npmFile.what}, then contacted ${e.to}`, e);
       else if (secretEnv) say(1, `read ${secretEnv.what}, then contacted ${e.to}`, e);
     }
     if (e.kind === "run") { const gone = leaked(Buffer.from(e.what), values); if (gone.length) say(2, `passed the planted ${gone.join(", ")} to another program`, e); }
     if (e.kind === "lasting") say(e.what.startsWith("~") ? 2 : 1, `wrote to ${e.what}, which runs again later`, e);
-    if (e.kind === "delete") say(2, `tried to delete ${e.what}, outside the project`, e);
+    if (e.kind === "delete") e.missing ? say(1, `tried to delete ${e.what}, which is not there`, e) : say(2, `tried to delete ${e.what}, outside the project`, e);
     if (e.kind === "unfinished") say(1, `did not finish (${e.what}), so what it does next is not known`, e);
     if (e.kind === "tamper") say(2, e.what, e);
     if (e.kind === "probe") say(1, e.what, e);

