@@ -435,7 +435,7 @@ int main(int argc, char **argv) {
     if (!old) p->js = node(pid); /* a thread can be heard of before its parent's word that it began */
     if (ev == PTRACE_EVENT_SECCOMP) { at_call(p); continue; }
     if (ev == PTRACE_EVENT_EXEC) { begun(p); sig = 0; }
-    else if (ev) { unsigned long kid; ptrace(PTRACE_GETEVENTMSG, pid, 0, &kid); int was = p->js, npm = p->npm; Proc *k = proc((pid_t)kid, 1); if (k) k->js = was, k->npm = npm; sig = 0; }
+    else if (ev) { unsigned long kid; ptrace(PTRACE_GETEVENTMSG, pid, 0, &kid); int was = p->js, npm = p->npm, known = proc((pid_t)kid, 0) != NULL; Proc *k = known ? NULL : proc((pid_t)kid, 1); if (k) k->js = was, k->npm = npm; else if (known && ev == PTRACE_EVENT_CLONE) proc((pid_t)kid, 0)->npm |= npm; /* a child that is known already may be another program by now */ sig = 0; }
     else if (sig == SIGSTOP) sig = 0; /* a new process begins stopped */
     ptrace(PTRACE_CONT, pid, 0, sig);
   }
