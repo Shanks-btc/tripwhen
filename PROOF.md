@@ -70,7 +70,7 @@ Packages published in the last three days that run something when installed. Thi
 | [First rules](https://github.com/Shanks-btc/tripwhen/actions/runs/53271811585) | 180 | 100 | 31 | 41 | 8 |
 | [Corrected rules, other packages](https://github.com/Shanks-btc/tripwhen/actions/runs/53279921898) | 40 | 26 | 14 | **0** | 0 |
 
-The first rules blocked packages that removed their own temporary files, ran `ps`, or started npm. That is fixed, and the thieves and attacks give [the same result as before](https://github.com/Shanks-btc/tripwhen/actions/runs/53287457897). Four of the 180 write to the settings or instructions of an AI assistant in your home folder while they install. Two of those do it only when installed globally, which one ordinary run does not show. We print no names, because a flag is not proof. In each run one part did not end in time and is not counted. Since then a scan stops by itself after ten minutes.
+The first rules blocked packages that removed their own temporary files, ran `ps`, or started npm. That is fixed, and the thieves and attacks give [the same result as before](https://github.com/Shanks-btc/tripwhen/actions/runs/53287457897). Four of the 180 write to the settings or instructions of an AI assistant in your home folder while they install. Two of those do it only when installed globally, which one ordinary run does not show. We print no names, because a flag is not proof. In each run one part did not end in time, so GitHub shows the run as cancelled. That part is not counted. Since then a scan stops by itself after ten minutes.
 
 ## 10 attacks on Tripwhen itself, 9 blocked
 

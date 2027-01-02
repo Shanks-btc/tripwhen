@@ -18,7 +18,7 @@ Some malicious packages check where they are before they act. In a test sandbox 
 | Test thieves blocked | **25 of 27** (one ordinary run: 2) | [each thief, and what set it off](PROOF.md#27-test-thieves-25-blocked) |
 | A thief that changes on every run | **40 of 40** (Docker: 20 to 30) | [the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53220981303) |
 | Popular npm packages wrongly blocked | **1 of 100** | [all 100 names](PROOF.md#100-popular-npm-packages-1-wrongly-blocked) |
-| Brand-new npm packages blocked | **0 of 40** | [the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53279921898) |
+| Brand-new npm packages blocked | **0 of 40** | [what we found](PROOF.md#new-packages-from-npm) |
 | Attacks on Tripwhen itself blocked | **9 of 10** | [the ten attacks](attacks) |
 | Time to freeze a running machine | **about 70 ms** | [the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53220981303) |
 
