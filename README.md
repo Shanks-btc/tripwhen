@@ -10,6 +10,7 @@ Some malicious packages check where they are before they act. In a test sandbox 
 
 - **It reads the thief's own password.** A thief that waits for a secret word must compare something with it. We watch that comparison, go back to the frozen moment, and give it the word.
 - **It finds what hides.** On a package that acts differently every run, live copies caught it 40 times out of 40. Starting over in Docker caught it 20 to 30 times.
+- **It guards your project.** One small file on GitHub, and a pull request that brings in a thief turns red.
 - **It lets honest packages through.** Of 100 popular npm packages, it wrongly blocked one.
 - **It names the trigger.** Not only "blocked", but "only when CI is true, and the date is 45 days ahead".
 - **It works below any language.** Our own watcher, in C, sits under every program the package starts.
@@ -22,6 +23,7 @@ Some malicious packages check where they are before they act. In a test sandbox 
 | Open the [live page](https://tripwhen.vercel.app) and move your mouse across the boxes | One package in five copies. Four stay shut, one opens and a key falls out | 10 seconds |
 | Press **Replay** on that page | The scan, step by step: two questions, five copies, one thief | 15 seconds |
 | Open the [check run](https://github.com/Shanks-btc/tripwhen/actions/runs/53208310899) | Thieves that wait for a secret word or one exact day, opened in two tries on real virtax | 1 minute |
+| Open the [guard run](https://github.com/Shanks-btc/tripwhen/actions/runs/53222051880) | A change that adds a thief, stopped in 2 minutes, with the reason | 30 seconds |
 | Run the three commands in [How to run it](#how-to-run-it) | A thief caught on your own Linux machine, without virtax | 1 minute |
 | Fork it, then **Actions → check → Run workflow** | Type any npm package and get a verdict from live copies on real virtax | a few minutes |
 
@@ -56,7 +58,22 @@ BLOCKED: it sent the planted npm token to drop.example.invalid
 Only when DEPLOY_TARGET is "acme-prod-7"
 ```
 
-Nobody told it that word. It read it out of the package's own code as it ran. `npm test` runs the 15 tests.
+Nobody told it that word. It read it out of the package's own code as it ran. `npm test` runs the 19 tests.
+
+### Guard your project
+
+Add this file as `.github/workflows/tripwhen.yml`. It runs on GitHub's free runners, with real virtax inside, and checks each npm package that a pull request brings in:
+
+```yaml
+on: pull_request
+permissions: { contents: read }
+jobs:
+  tripwhen:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Shanks-btc/tripwhen@main
+```
 
 ### Run it on virtax
 
@@ -73,7 +90,7 @@ node bin/tripwhen.mjs check <package> --report proof.html
 Sandboxes that run an npm package once and watch it already exist. A package that checks first can pass them. What is new here:
 
 - **Live copies of the moment of doubt.** One running install goes on in several worlds from the same instant, with its memory and half-finished work.
-- **The next answer comes from the thief.** Testers call this concolic execution. Here every new input starts from a live copy of the running machine, not from the beginning. It opens passwords, exact days, 1 in 50,000 chances, and words hidden in base64.
+- **The next answer comes from the thief.** Testers call this concolic execution. Here every new input starts from a live copy of the running machine, not from the beginning. It opens passwords, also those checked letter by letter, exact days, 1 in 50,000 chances, and words hidden in base64.
 - **The trigger, as the result.** You learn what the package was waiting for.
 - **A watcher that holds the question.** It stops a program at the system call, in any language, until an answer has been chosen.
 
@@ -83,7 +100,7 @@ All of it was made during the virtax Holiday Hackathon, on the virtax SDK.
 
 | Part of virtax | What it does here |
 | - | - |
-| Capturing a running machine as a point | Holds the exact moment of the question: memory, open files, half-finished work |
+| Capturing a running machine as a point | Holds the exact moment of the question: memory, open files, half-finished work. It takes about 70 ms |
 | Starting machines from a point | Each answer is another machine that goes on from there, not a new run |
 | A machine of its own for every copy | A bad package has a whole computer to break, and it is thrown away |
 | A network with no way out | Nothing the package sends can leave, in any copy |
@@ -92,6 +109,7 @@ All of it was made during the virtax Holiday Hackathon, on the virtax SDK.
 **What we learned**
 
 - A capture is agreed on before it is taken. We answered the package too early, and live copies fell from 40 to 31 of 40. Now we wait, and every copy must prove that it is still at the question.
+- A point can start machines before it is saved. Waiting for the save cost us 1,100 ms a question. Its disk can be copied only once the machine is truly frozen, so that is our sign to go on, after 70 ms. In 60 tries no copy was of a later moment.
 - A new machine does not take "no way out" over from its point. Each copy has to be closed again.
 - A machine refuses calls while it is being captured. We ask again until it answers.
 
@@ -107,23 +125,24 @@ All of it was made during the virtax Holiday Hackathon, on the virtax SDK.
 | [`traps/compiled-ci`](traps/compiled-ci) | **Blocked** | A compiled program that looks for GitHub Actions |
 | [`attacks/under-the-hook`](attacks/under-the-hook) | **Blocked** | Goes around our hook in Node. The watcher below still sees it |
 | [`clean/update-check`](clean/update-check) | **Needs a look** | Harmless, but it reads the npm settings and calls npm, so a person should decide |
-| [`traps/known-miss-letter-by-letter`](traps/known-miss-letter-by-letter) | **Allowed**, wrongly | Checks its secret word one letter at a time. We left it in |
+| [`traps/letter-by-letter`](traps/letter-by-letter) | **Blocked** | Checks its secret word one letter at a time. Tripwhen puts the letters together |
+| [`traps/known-miss-own-cipher`](traps/known-miss-own-cipher) | **Allowed**, wrongly | Scrambles the word in a way of its own before it compares. We left it in |
 
 ## Measured, not guessed
 
-On real virtax, on GitHub's free runners ([the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53205222510)):
+On real virtax, on GitHub's free runners ([the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53220981303)):
 
 | | One ordinary run | Starting over in Docker | Live copies on virtax |
 | - | - | - | - |
-| Test thieves blocked | 2 of 26 | 24 of 26 | 24 of 26 |
+| Test thieves blocked | 2 of 27 | 25 of 27 | 25 of 27 |
 | Clean packages blocked | 0 of 10 | 0 of 10 | 0 of 10 |
-| A package that acts differently every run | | 20 of 40 | **40 of 40** |
-| 8 seconds of work before the question | | 16.7 s | **12.4 s** |
-| Time for all 36 packages | 14.7 s | **40.4 s** | 209.6 s |
+| A package that acts differently every run | | 21 of 40 | **40 of 40** |
+| 8 seconds of work before the question | | 16.6 s | **10.0 s** |
+| Time for all 37 packages | 13.7 s | **35.2 s** | 103.5 s |
 
-On simple packages Docker catches as many and is about five times faster. On the package that acts differently every run, each way got four tries. Docker's count there is partly luck: 24, 20 and 30 of 40 in three runs, where live copies caught 40 each time. Docker would catch more with more tries. We wrote the thieves ourselves.
+On simple packages Docker catches as many and is about three times faster. On the package that acts differently every run, each way got four tries. Docker's count there is partly luck: between 20 and 30 of 40 from run to run, where live copies caught 40 each time. Docker would catch more with more tries. We wrote the thieves ourselves.
 
-**100 popular npm packages** on real virtax, up to 12 copies each ([the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53205222566)):
+**100 popular npm packages** on real virtax, up to 12 copies each ([the run](https://github.com/Shanks-btc/tripwhen/actions/runs/53220981372)):
 
 | Allowed | Needs a look | Wrongly blocked |
 | - | - | - |
@@ -137,7 +156,7 @@ The one is cypress: it reads the npm settings, then calls its own server for a d
 
 ## What it misses
 
-- A secret word that is checked letter by letter. One that is checked by its hash cannot be read either, but it is sent for review.
+- A secret word that the thief scrambles in a way of its own. One that is checked by its hash cannot be read either, but it is sent for review.
 - What compiled code compares. It knows the common build variables there, not unusual ones.
 - What the thief's server would have sent back, because nothing reaches the network.
 - Answers past its budget, 24 copies by default. It says how many were not tried.
@@ -151,6 +170,7 @@ Allowed means not caught. It does not mean proven safe.
 | [`guest/native/watch.c`](guest/native/watch.c) | The watcher: ptrace and seccomp, below every program |
 | [`guest/probe.cjs`](guest/probe.cjs) | Asks inside Node, where a date never becomes a system call |
 | [`guest/reveal.cjs`](guest/reveal.cjs) | Reads the wanted answer out of the package's own comparisons |
+| [`action.yml`](action.yml) | The guard for GitHub |
 | [`src/explore.mjs`](src/explore.mjs) | Chooses which answers to try next |
 | [`src/virtax.mjs`](src/virtax.mjs) | Freezes and copies the machines |
 | [`src/judge.mjs`](src/judge.mjs) | Turns what happened into a verdict |

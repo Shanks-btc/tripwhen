@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"; import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
+import { cpus, tmpdir } from "node:os"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
 const GUEST = join(dirname(fileURLToPath(import.meta.url)), "../guest"), nap = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
@@ -37,5 +37,5 @@ export function restarts(pkg, canaries, { docker = false, limit = 60_000 } = {})
       async stop() { if (docker) spawn("docker", ["rm", "-f", id], { stdio: "ignore" }); else try { process.kill(-child.pid, "SIGKILL"); } catch {} await nap(5); try { rmSync(top, { recursive: true, force: true, maxRetries: 3 }); } catch {} },
     };
   }
-  return { name: docker ? "docker restarts" : "process restarts", stats, begin: () => run({}), thaw: (frozen, key, value) => run({ ...frozen.answers, [key]: value }), async close() {} };
+  return { name: docker ? "docker restarts" : "process restarts", stats, side: Math.max(1, Math.min(4, cpus().length)), begin: () => run({}), thaw: (frozen, key, value) => run({ ...frozen.answers, [key]: value }), async close() {} };
 }

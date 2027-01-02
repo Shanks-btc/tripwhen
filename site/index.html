@@ -66,7 +66,7 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
 </style>
 <div class="bar" id="bar"><div class="wrap">
 <a class="logo" href="#top"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 12h18v12H5z" fill="#c9a274"/><path d="M5 12h18v4H5z" fill="#cf1f0c"/><path class="lid" d="M5 12 1 6h9l4 6zM23 12l4-6h-9l-4 6z" fill="#14181b"/></svg>Tripwhen</a>
-<nav class="links" aria-label="Main"><a href="#replay">Replay</a><a href="#secret">Passwords</a><a href="#results">Results</a><a href="#how">How it works</a><a href="#misses">Limits</a><a href="#try">Try it</a></nav>
+<nav class="links" aria-label="Main"><a href="#replay">Replay</a><a href="#secret">Passwords</a><a href="#results">Results</a><a href="#how">How it works</a><a href="#misses">Limits</a><a href="#guard">Guard</a><a href="#try">Try it</a></nav>
 <a class="btn plain" href="https://github.com/Shanks-btc/tripwhen">View the code</a>
 <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </div></div>
@@ -77,7 +77,8 @@ code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow
 <a class="go" style="--i:2" href="#results"><b>Results</b><span>Live copies against Docker</span></a>
 <a class="go" style="--i:3" href="#how"><b>How it works</b><span>Freeze, copy, compare</span></a>
 <a class="go" style="--i:4" href="#misses"><b>Limits</b><span>What still gets through</span></a>
-<a class="go" style="--i:5" href="#try"><b>Try it</b><span>Three commands</span></a>
+<a class="go" style="--i:5" href="#guard"><b>Guard your project</b><span>One file on GitHub</span></a>
+<a class="go" style="--i:6" href="#try"><b>Try it</b><span>Three commands</span></a>
 <a class="btn" href="https://github.com/Shanks-btc/tripwhen">View the code on GitHub</a>
 </nav>
 
@@ -198,15 +199,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 <p class="lead">Some packages take a different path on every run, so a restart may never reach the same question again. We scanned one of these 40 times each way, with the same number of tries.</p>
 <div class="duel">
 <div><p class="big">40 <span>of 40</span></p><div class="cells" id="c1" aria-hidden="true"></div><p><strong>Tripwhen on virtax.</strong> Each copy goes on from the frozen moment.</p></div>
-<div class="d"><p class="big">20 <span>of 40</span></p><div class="cells" id="c2" aria-hidden="true"></div><p><strong>Starting over in Docker.</strong> The same checks, from the beginning each time.</p></div>
+<div class="d"><p class="big">21 <span>of 40</span></p><div class="cells" id="c2" aria-hidden="true"></div><p><strong>Starting over in Docker.</strong> The same checks, from the beginning each time.</p></div>
 </div>
 <div class="facts">
-<div><b>24 of 26</b><p>test thieves blocked. One ordinary run blocks 2.</p></div>
-<div><b>1 of 100</b><p><a href="https://github.com/Shanks-btc/tripwhen/actions/runs/53205222566">popular npm packages</a> blocked by mistake. 90 were allowed, 9 need a look.</p></div>
+<div><b>25 of 27</b><p>test thieves blocked. One ordinary run blocks 2.</p></div>
+<div><b>1 of 100</b><p><a href="https://github.com/Shanks-btc/tripwhen/actions/runs/53220981372">popular npm packages</a> blocked by mistake. 90 were allowed, 9 need a look.</p></div>
 <div><b>9 of 10</b><p>attacks on Tripwhen itself blocked. The tenth stalls, and is sent for review.</p></div>
-<div><b>12.4 s</b><p>when the package works for 8 seconds before it asks. Docker takes 16.7.</p></div>
+<div><b>10.0 s</b><p>when the package works for 8 seconds before it asks. Docker takes 16.6.</p></div>
 </div>
-<p class="fair">On simple packages Docker catches just as many, about five times faster, and it would catch more of the hard ones with more tries. Its count here is partly luck: 24, 20 and 30 in three runs, where live copies caught all 40 each time. We wrote the test thieves ourselves. <a href="https://github.com/Shanks-btc/tripwhen/actions/runs/53205222510">See the run behind these numbers</a>.</p>
+<p class="fair">On simple packages Docker catches just as many, about three times faster, and it would catch more of the hard ones with more tries. Its count here is partly luck: between 20 and 30 from run to run, where live copies caught all 40 each time. We wrote the test thieves ourselves. <a href="https://github.com/Shanks-btc/tripwhen/actions/runs/53220981303">See the run behind these numbers</a>.</p>
 <div class="real">
 <div><h3>Packages you already use</h3><p>Checked by name on virtax. esbuild isn't malware: told it is on Windows, it fetches a file from npm with the npm token, so a person should look.</p></div>
 <ul class="pk"><li>chalk <span>Allowed</span></li><li>express <span>Allowed</span></li><li>axios <span>Allowed</span></li><li>husky <span>Allowed</span></li><li>core-js <span>Allowed</span></li><li>sharp <span>Allowed</span></li><li>bcrypt <span>Allowed</span></li><li class="w">esbuild <span>Needs a look</span></li></ul>
@@ -227,7 +228,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 <h2>Freeze, copy, compare</h2>
 <ol class="three">
 <li><div class="win"><div class="pic" style="background-image:url(closed.webp);background-size:270%;background-position:29% 82%"></div></div><h3>Freeze the question</h3><p>A watcher sits below every program the package starts, in any language. When one asks for the date, the computer's name or a build variable, the whole machine can be frozen right there.</p></li>
-<li><div class="win"><div class="pic" style="background-image:url(closed.webp);background-size:100%;background-position:50% 30%"></div></div><h3>Copy the moment</h3><p>virtax copies the machine while it is running, memory and all. Freezing takes about a second and a copy starts in about 0.3. Each copy hears another answer.</p></li>
+<li><div class="win"><div class="pic" style="background-image:url(closed.webp);background-size:100%;background-position:50% 30%"></div></div><h3>Copy the moment</h3><p>virtax copies the machine while it is running, memory and all. Freezing takes about 0.07 seconds and a copy starts in about half a second. Each copy hears another answer.</p></li>
 <li><div class="win"><div class="pic" style="background-image:url(open.webp);background-size:128%;background-position:100% 97%"></div></div><h3>Compare what they do</h3><p>Every copy holds fake keys and a fake network. If one sends a key out, the package is blocked, and you get the exact answers that set it off.</p></li>
 </ol>
 </div>
@@ -242,7 +243,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 <div class="wrap miss">
 <div><h2>What it misses</h2><p class="lead">An allowed package is one that wasn't caught, not one proven safe.</p></div>
 <ul>
-<li><h3>A password checked letter by letter</h3><p>One of our own test thieves still gets through this way, and we left it in. One that checks a hash can't be opened either, but it is sent for review.</p></li>
+<li><h3>A password scrambled its own way</h3><p>One of our own test thieves still gets through this way, and we left it in. One that checks a hash can't be opened either, but it is sent for review.</p></li>
 <li><h3>What compiled code compares</h3><p>It knows the well-known build variables there, but can't read a password out of a compiled program.</p></li>
 <li><h3>What a real server would reply</h3><p>Nothing reaches the internet, so a second stage that has to be downloaded never arrives.</p></li>
 <li><h3>Answers past its budget</h3><p>It tries up to 24 copies by default and tells you how many answers were left.</p></li>
@@ -260,6 +261,22 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .foot{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:32px;font-size:16px;font-weight:500}.foot span{margin-right:auto}
 @media(max-width:860px){.label{grid-template-columns:minmax(0,1fr)}.cmd pre{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}}
 </style>
+<section class="band white" id="guard">
+<div class="wrap secret">
+<div><h2>Guard your own project</h2><p class="lead">Add one small file to your project on GitHub. Each time a pull request brings in a new npm package, Tripwhen checks it on real virtax.</p><p class="lead">If the package steals, the check turns red and says what set it off. It runs on GitHub's free runners.</p></div>
+<div class="src"><p>.github/workflows/tripwhen.yml</p>
+<pre>on: pull_request
+permissions: { contents: read }
+jobs:
+  tripwhen:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: <mark>Shanks-btc/tripwhen@main</mark></pre>
+<p style="border:0;border-top:1px solid var(--line)"><a href="https://github.com/Shanks-btc/tripwhen/actions/runs/53222051880">See it stop a thief</a></p></div>
+</div>
+</section>
+
 <section class="kraft" id="try" style="padding-block:clamp(56px,8vw,96px) 32px">
 <div class="wrap">
 <div class="label">
@@ -319,7 +336,7 @@ $('go').onclick=play;$('scrub').oninput=()=>{stop();draw()};
 const ro=new ResizeObserver(draw);ro.observe($('tree'));draw();
 if(!still){const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){io.disconnect();play()}},{threshold:.5});io.observe($('tree'))}
 
-const cells=(i,k)=>$(i).innerHTML=Array.from({length:40},(_,j)=>`<i style="--n:${j}" class="${j<k?'k':''}"></i>`).join('');cells('c1',40);cells('c2',20);
+const cells=(i,k)=>$(i).innerHTML=Array.from({length:40},(_,j)=>`<i style="--n:${j}" class="${j<k?'k':''}"></i>`).join('');cells('c1',40);cells('c2',21);
 // things arrive as you reach them
 if(!still){const seen=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;seen.unobserve(e.target);e.target.classList.add('in');e.target.classList.remove('wait');const b=e.target.querySelector(':scope>.big');if(b){const n=b.firstChild,to=parseInt(n.data);let t0;const f=t=>{t0??=t;const k=Math.min(1,(t-t0)/1000);n.data=Math.round(to*k)+' ';if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}}),{rootMargin:'0px 0px -8% 0px'});
  document.querySelectorAll('section h2,section .lead,.duel>div,.facts>div,.fair,.real>div,.pk li,.three li,.miss li,.label').forEach(e=>{if(e.getBoundingClientRect().top<innerHeight)return;e.classList.add('rv');e.style.setProperty('--d',e.matches('.facts>div,.pk li,.three li,.miss li')?[...e.parentNode.children].indexOf(e)*.07+'s':'0s');seen.observe(e)});

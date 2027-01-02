@@ -14,7 +14,7 @@ if (DIR && !globalThis.__tc) {
   const f = (name) => path.join(DIR, name);
   const SECRETS = JSON.parse(real.readFileSync(f('canaries.json'), 'utf8'));
   const crypto = require('crypto'), Module = require('module'), known = new Map(); let parser;
-  const reveal = require('./reveal.cjs')({ known, record: (...a) => record(...a), caller: () => caller(), RealDate, acorn: () => (parser ??= require('./acorn.cjs')) });
+  const reveal = require('./reveal.cjs')({ known, record: (...a) => record(...a), caller: () => caller(), RealDate, later: (f) => { let did = false; const once = () => { if (!did) { did = true; f(); } }; process.once('exit', once); realTimeout(once, 30).unref(); }, acorn: () => (parser ??= require('./acorn.cjs')) });
   const sleep = (ms) => wait(cell, 0, 0, ms);
   const json = (file) => { try { return JSON.parse(real.readFileSync(file, 'utf8')); } catch { return undefined; } };
 

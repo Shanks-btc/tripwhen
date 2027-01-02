@@ -385,6 +385,7 @@ static void open_sink(void) {
 
 /* ---- the loop ------------------------------------------------------------------------------------------------------------- */
 static Proc *proc(pid_t pid, int make) { Proc *spare = NULL; for (int i = 0; i < MAXPROC; i++) { if (procs[i].pid == pid) return &procs[i]; if (!procs[i].pid && !spare) spare = &procs[i]; } if (!make || !spare) return NULL; *spare = (Proc){.pid = pid}; return spare; }
+static int node(pid_t pid) { char l[64], exe[PATH_MAX]; snprintf(l, sizeof l, "/proc/%d/exe", pid); ssize_t k = readlink(l, exe, sizeof exe - 1); exe[k > 0 ? k : 0] = 0; return !strcmp(exe, NODE); }
 static void at_call(Proc *p) {
   struct user_regs_struct r; if (ptrace(PTRACE_GETREGS, p->pid, 0, &r)) { p->waits = 0; return; }
   int what = call(p, &r); if (what == HOLD) { p->waits = 1; return; } p->waits = 0;
@@ -410,6 +411,7 @@ int main(int argc, char **argv) {
     if (WIFEXITED(st) || WIFSIGNALED(st)) { Proc *p = proc(pid, 0); if (p) p->pid = 0; if (pid == child) { code = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st); ended = time(0); } live = 0; for (int i = 0; i < MAXPROC && !live; i++) live = procs[i].pid; continue; }
     if (!WIFSTOPPED(st)) continue;
     int sig = WSTOPSIG(st), ev = st >> 16; Proc *old = proc(pid, 0), *p = old ? old : proc(pid, 1); if (!p) { kill(pid, SIGKILL); continue; }
+    if (!old) p->js = node(pid); /* a thread can be heard of before its parent's word that it began */
     if (ev == PTRACE_EVENT_SECCOMP) { at_call(p); continue; }
     if (ev == PTRACE_EVENT_EXEC) { begun(p); sig = 0; }
     else if (ev) { unsigned long kid; ptrace(PTRACE_GETEVENTMSG, pid, 0, &kid); int was = p->js; Proc *k = proc((pid_t)kid, 1); if (k) k->js = was; sig = 0; }
