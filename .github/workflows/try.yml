@@ -1,0 +1,10 @@
+name: try
+on: { push: { branches: [try] } }
+permissions: { contents: read }
+jobs:
+  docker:
+    runs-on: ubuntu-26.04
+    steps:
+      - run: |
+          s=$(date +%s); docker run --rm node:22-bookworm sh -c "git clone -q https://github.com/Shanks-btc/tripwhen && cd tripwhen && npm ci --silent && node bin/tripwhen.mjs check traps/one-password --unsafe-local" > o.txt 2>&1; echo "::notice title=docker one line, exit $?, $(( $(date +%s)-s )) s::$(sed 's/%/%25/g' o.txt | tail -12 | tr '\n' '~' | sed 's/~/%0A/g')"
+          s=$(date +%s); docker run --rm node:22-bookworm sh -c "git clone -q https://github.com/Shanks-btc/tripwhen && cd tripwhen && npm ci --silent && node bench.mjs" > o.txt 2>&1; echo "::notice title=docker whole test, exit $?, $(( $(date +%s)-s )) s::$(sed 's/%/%25/g' o.txt | tail -8 | tr '\n' '~' | sed 's/~/%0A/g')"
