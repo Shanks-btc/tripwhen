@@ -7,3 +7,4 @@ guest/watch
 traps/*/setup
 attacks/*/setup
 guest/acorn.cjs
+results/
