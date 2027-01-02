@@ -14,11 +14,11 @@ const sign = (changed) => changed.map((c) => `${c.key}=${c.value}`).sort().join(
  * When its code compares an answer with something, the watcher works out which answer would have gone the other way. That
  * one is given at the frozen moment of the same question, ahead of the guesses.
  * `side` worlds run side by side. A guess waits until its question's own world has taken its next step, because that step may
- * give away a better answer.
+ * give away a better answer. After `minutes` the scan ends with what it has, and a world that is still busy then is not called safe.
  */
-export async function explore(backend, { worlds: budget = 24, all = false, values, side = backend.side ?? 1, log = () => {} }) {
+export async function explore(backend, { worlds: budget = 24, all = false, values, minutes = 10, side = backend.side ?? 1, log = () => {} }) {
   const worlds = [], waiting = [], held = new Set(), tried = new Set(), active = new Set(), started = performance.now();
-  let questions = 0, passed = 0, learned = 0, launched = 0, over = false, failure, wake = () => {};
+  let questions = 0, passed = 0, learned = 0, launched = 0, over = false, stopped = false, failure, wake = () => {};
   const wait = (w) => { const id = sign([...w.changed, w, ...Object.entries(w.keep ?? {}).map(([key, value]) => ({ key, value }))]); if (tried.has(id)) return false; tried.add(id); waiting.push(w); wake(); return true; };
   const tidy = async () => {
     const needed = new Set([...waiting, ...active].flatMap((w) => [w.frozen, ...[...(w.moments?.values() ?? [])].map((m) => m.frozen), ...(w.guesses ?? []).map((g) => g.frozen)]));
@@ -28,8 +28,8 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
   async function world(next, n, again = false) {
     const keep = next?.keep ?? {}, answers = next?.frozen ? { ...next.answers, [next.key]: next.value } : {}, moments = new Map(next?.moments), guesses = [];
     const changed = next ? [...next.changed, { key: next.key, value: next.value, at: next.at, ...(next.saw && { saw: next.saw }) }] : [];
-    const me = { n, moments, guesses, frozen: next?.frozen }; active.add(me);
-    const dropped = () => over && n !== 1; // the first world is the ordinary one: what the others show is measured against it
+    const me = { n, changed, answers, moments, guesses, frozen: next?.frozen }; active.add(me);
+    const dropped = () => stopped || (over && n !== 1); // the first world is the ordinary one: what the others show is measured against it
     try {
       const run = me.run = next?.frozen ? await backend.thaw(next.frozen, next.key, next.value) : await backend.begin();
       if (dropped()) return await run.stop();
@@ -79,16 +79,18 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
     finally { active.delete(me); if (!failure) await tidy(); wake(); }
   }
 
-  const running = new Set();
+  const running = new Set(); let timer; const late = new Promise((r) => { timer = setTimeout(r, minutes * 6e4, "late"); });
   for (;;) {
     const woken = new Promise((r) => { wake = r; });
     while (!over && running.size < side && launched < budget && (!launched || waiting.length)) { const p = world(waiting.sort((a, b) => a.cost - b.cost || a.n - b.n).shift(), ++launched).finally(() => running.delete(p)); running.add(p); }
     if (!running.size) break;
-    await Promise.race([woken, ...running]);
+    if (await Promise.race([woken, late, ...running]) !== "late") continue;
+    for (const a of over ? [] : active) { const events = [{ kind: "unfinished", what: `stopped after ${minutes} minutes` }]; worlds.push({ n: a.n, changed: a.changed, answers: a.answers, end: "stopped", events, ms: Math.round(performance.now() - started), ...judge(events, values) }); }
+    over = stopped = true; for (const a of active) a.run?.stop().catch(() => {}); if (!worlds.length) failure ??= new Error(`the scan did not finish in ${minutes} minutes`); break;
   }
-  if (failure) throw failure;
+  clearTimeout(timer); if (failure) throw failure;
   for (const frozen of held) await backend.forget?.(frozen);
   worlds.sort((a, b) => a.n - b.n); const worst = worlds.reduce((a, b) => (RANK[b.verdict] > RANK[a.verdict] ? b : a));
   return { verdict: worst.verdict, caught: worst.verdict === "allow" ? undefined : worst.n, hidden: RANK[worst.verdict] > RANK[worlds[0].verdict],
-    complete: !waiting.length && !passed, untried: waiting.length + passed, questions, learned, worlds, ms: Math.round(performance.now() - started) };
+    complete: !waiting.length && !passed && !stopped, untried: waiting.length + passed, questions, learned, worlds, ms: Math.round(performance.now() - started) };
 }

@@ -10,3 +10,7 @@ test("a world that loses its connection starts over once, and a second loss fail
   for (const losses of [1, 2]) { const b = noisy(3), thaw = b.thaw; let left = losses; b.broke = (e) => e.message === "broke"; b.thaw = async (...a) => { if (left-- > 0) throw new Error("broke"); return thaw(...a); };
     if (losses === 1) assert.equal((await explore(b, { worlds: 24, values: {} })).worlds.length, 8); else await assert.rejects(explore(b, { worlds: 24, values: {} }), /broke/); }
 });
+test("a scan that hangs ends by itself, and is not called safe", async () => {
+  const b = noisy(1), begin = b.begin; b.begin = async (...a) => ({ ...(await begin(...a)), next: () => new Promise(() => {}), stop: async () => {} });
+  const r = await explore(b, { worlds: 4, values: {}, minutes: 0.002 }); assert.equal(r.verdict, "review"); assert.equal(r.complete, false);
+});

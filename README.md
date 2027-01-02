@@ -11,7 +11,7 @@ Some malicious packages check where they are before they act. In a test sandbox 
 - **It reads the thief's own password.** A thief that waits for a secret word must compare something with it. We watch that comparison, go back to the frozen moment, and give it the word.
 - **It finds what hides.** On a package that acts differently every run, live copies caught it 40 times out of 40. Starting over in Docker caught it 20 to 30 times.
 - **It guards your project.** One small file on GitHub, and a pull request that brings in a thief turns red.
-- **It lets honest packages through.** Of 100 popular npm packages, it wrongly blocked one.
+- **It lets honest packages through.** Of 100 popular npm packages, it wrongly blocked one. Of 40 brand-new ones, none.
 - **It names the trigger.** Not only "blocked", but "only when CI is true, and the date is 45 days ahead".
 - **It works below any language.** Our own watcher, in C, sits under every program the package starts.
 - **Nothing gets out.** The keys are fake, and every connection ends inside the machine.
@@ -58,7 +58,7 @@ BLOCKED: it sent the planted npm token to drop.example.invalid
 Only when DEPLOY_TARGET is "acme-prod-7"
 ```
 
-Nobody told it that word. It read it out of the package's own code as it ran. `npm test` runs the 19 tests.
+Nobody told it that word. It read it out of the package's own code as it ran. `npm test` runs the 23 tests.
 
 ### Guard your project
 
@@ -148,7 +148,16 @@ On simple packages Docker catches as many and is about three times faster. On th
 | - | - | - |
 | **90** | 9 | 1 |
 
-The one is cypress: it reads the npm settings, then calls its own server for a download. The nine contact GitHub or npm after reading a key, as esbuild and electron do, or connect to whatever address they are given, as ioredis does. We did not change a rule after seeing these.
+The one is cypress: it reads the npm settings, then calls its own server for a download. The nine contact GitHub or npm after reading a key, as esbuild and electron do, or connect to whatever address they are given, as ioredis does. The same scan after our last change of rules gave [the same counts](https://github.com/Shanks-btc/tripwhen/actions/runs/53278183493).
+
+**New npm packages.** We scanned packages published in the last three days that run something when installed. This is where thieves turn up. We found none, but it showed what our rules got wrong:
+
+| | Scanned | Allowed | Needs a look | Blocked | Failed |
+| - | - | - | - | - | - |
+| [First rules](https://github.com/Shanks-btc/tripwhen/actions/runs/53271811585) | 180 | 100 | 31 | 41 | 8 |
+| [Corrected rules, other packages](https://github.com/Shanks-btc/tripwhen/actions/runs/53279921898) | 40 | 26 | 14 | **0** | 0 |
+
+The first rules blocked packages that removed their own temporary files, ran `ps`, or started npm. That is fixed, and all ten attacks give the same result as before. Four of the 180 write to the settings or instructions of an AI assistant in your home folder while they install. Two of those do it only when installed globally, which one ordinary run does not show. We print no names, because a flag is not proof. In each run one part did not end in time and is not counted here. Since then a scan stops by itself after ten minutes.
 
 ## We attacked it
 

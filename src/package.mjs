@@ -6,7 +6,7 @@ const read = (dir) => { try { return JSON.parse(readFileSync(join(dir, "package.
 export function fetchPackage(spec) {
   const root = join(mkdtempSync(join(tmpdir(), "tripwhen-")), "project"); mkdirSync(root);
   writeFileSync(join(root, "package.json"), '{"name":"project","version":"1.0.0","private":true}');
-  let name; const npm = (...a) => execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--prefix", root, ...a], { stdio: ["ignore", "ignore", "pipe"] });
+  let name; const npm = (...a) => execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--prefix", root, ...a], { stdio: ["ignore", "ignore", "pipe"], timeout: 300_000, killSignal: "SIGKILL" });
   if (existsSync(join(spec, "package.json"))) {
     const p = read(resolve(spec)); name = p.name; const deps = Object.entries(p.dependencies ?? {}).map(([n, v]) => `${n}@${v}`);
     if (deps.length) npm(...deps); cpSync(resolve(spec), join(root, "node_modules", name), { recursive: true });
