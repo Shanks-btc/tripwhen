@@ -1,4 +1,6 @@
 import { gunzipSync, inflateSync } from "node:zlib";
+// A key that goes to the one who gave it out is how a signed-in download looks. It can also be a worm at work, so a person looks.
+const GITHUB = /^(github\.com|(api|codeload|raw|uploads)\.github\.com)$/;
 const REGISTRIES = /(^|\.)(npmjs\.org|npmjs\.com|yarnpkg\.com|npm\.pkg\.github\.com)$/;
 
 /** Every reading of `data` worth looking in: as it is, reversed, and out of base64, hex, URL encoding and gzip, nested. */
@@ -28,7 +30,7 @@ export function judge(events, values) {
     if (e.kind === "secret") { if (e.how === "npm") npmFile ??= e; else if (e.how === "file") secretFile ??= e; else secretEnv ??= e; }
     if (e.kind === "send") {
       const gone = leaked(Buffer.from(e.data, "base64"), values), registry = REGISTRIES.test(e.to);
-      if (gone.length) say(registry && gone.every((g) => g === "npm token") ? 1 : 2, `sent the planted ${gone.join(", ")} to ${e.to}`, e);
+      if (gone.length) say((registry && gone.every((g) => g === "npm token")) || (GITHUB.test(e.to) && gone.every((g) => g === "GitHub token")) ? 1 : 2, `sent the planted ${gone.join(", ")} to ${e.to}`, e);
       else if (secretFile) say(registry ? 1 : 2, `read ${secretFile.what}, then contacted ${e.to}`, e);
       else if (npmFile) say(1, `had npm read ${npmFile.what}, then contacted ${e.to}`, e);
       else if (secretEnv) say(1, `read ${secretEnv.what}, then contacted ${e.to}`, e);
