@@ -6,7 +6,7 @@ Some malicious packages check where they are before they act. In a test sandbox 
 
 **[Open it live](https://tripwhen.vercel.app)**, a replay of a real scan, no sign-in. [See that scan run on real virtax](https://github.com/Shanks-btc/tripwhen/actions/runs/53160344533).
 
-![Five live copies of one package. Four behaved. The one told it was on a build server, 45 days ahead, stole the npm token](docs/five-copies.png)
+[![The Tripwhen landing page: one package in five live copies. Four behaved, and the one on a build server, 45 days ahead, stole the npm token](docs/landing-page.png)](https://tripwhen.vercel.app)
 
 - **It reads the thief's own password.** A thief that waits for a secret word must compare something with it. We watch that comparison, go back to the frozen moment, and give it the word.
 - **It finds what hides.** On a package that acts differently every run, live copies caught it 40 times out of 40. Starting over in Docker caught it 20 to 30 times.
