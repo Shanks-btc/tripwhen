@@ -4,7 +4,7 @@ import { plant } from "../src/canaries.mjs"; import { explore } from "../src/exp
 for (const late of [false, true]) test(late ? "a copy that is not at its question fails the scan, and is never called safe" : "a question freezes the machine, and the other answer starts a copy with no way out", async () => {
   const canaries = plant(), polls = new Map(), stolen = JSON.stringify({ kind: "send", to: "x.example", data: Buffer.from(canaries.env.NPM_TOKEN).toString("base64") });
   let first; const cluster = await control({ exec: (e) => {
-    const id = e.machine?.id ?? e.machine ?? e.id, script = e.command[2]; if (script.includes("tar -xzf")) first ??= id; // the machine that the package is put in
+    const id = e.machine?.id ?? e.machine ?? e.id, script = e.command[2]; if (script.includes("tar -xf")) first ??= id; // the machine that the package is put in
     if (script.startsWith("n=0; while")) { const n = (polls.get(id) ?? 0) + 1; polls.set(id, n); return { code: 0, output: id === first && n === 1 ? JSON.stringify({ key: "env:CI", choices: [null, "true"], at: "x.js:1" }) : "done\n" }; }
     if (script.startsWith("[ ! -e /tc/answer.json ] && cat")) return { code: 0, output: JSON.stringify({ key: late ? "date" : "env:CI" }) };
     if (script.includes("events.jsonl")) return { code: 0, output: id === first ? "" : stolen }; return { code: 0, output: "" };

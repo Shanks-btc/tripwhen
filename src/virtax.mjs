@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"; import { dirname, join } from "node:path"; import { fileURLToPath } from "node:url";
-import { cpus } from "node:os"; import { connect, GiB } from "virtax";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"; import { cpus, tmpdir } from "node:os"; import { connect, GiB } from "virtax";
 import { build } from "./build.mjs";
 const GUEST = join(dirname(fileURLToPath(import.meta.url)), "../guest"), text = (b) => new TextDecoder().decode(b);
 /** A machine that is being captured is held still for a moment, and refuses calls meanwhile. They are asked again. */
@@ -15,8 +15,8 @@ const ms = (since) => Math.round(performance.now() - since);
  * answer is another machine started from that point, which goes on from the question. No machine has a way out.
  */
 export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/library/node:22-bookworm-slim" } = {}) {
-  build(); const client = await connect(), stats = { starts: 0, frozen: 0, beginMs: [], captureMs: [], forkMs: [] }, leaving = [], machines = new Set(), points = new Set();
-  const until = async (ask, patience = 60_000) => { for (const end = Date.now() + patience; ;) { const got = await ask(); if (got) return got; if (Date.now() > end) throw new Error("virtax did not finish in time"); await new Promise((r) => setTimeout(r, 5)); } };
+  build(); const client = await connect(), stats = { starts: 0, frozen: 0, beginMs: [], captureMs: [], forkMs: [] }, leaving = [], machines = new Set(), points = new Set(), taken = new Map();
+  const until = async (ask, patience = 60_000, pause = 5) => { for (const end = Date.now() + patience; ;) { const got = await ask(); if (got) return got; if (Date.now() > end) throw new Error("virtax did not finish in time"); await new Promise((r) => setTimeout(r, pause)); } };
   const resume = async (point, disk) => ({ kind: "oci", point: point.id, disk: (await until(async () => { const d = await client.disk.get(disk); return d.ready && d; })).id });
   const network = await client.network.create({ name: "tripwhen" });
   const net = () => client.machine.device.net({ name: "main", network, egress: false });
@@ -38,7 +38,9 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
     await sh(m, "mkdir -p /tc /home/dev && node -e 0"); const p = await client.machine.capture(m, { name: READY }, { wait: true }); await gone(m); return p;
   }
   // Only a stopped machine can be removed; its disks go with it. A point that is still being saved needs its machine.
-  const gone = async (m) => { machines.delete(m); for (const p of [...points]) if (p.from === m) await until(async () => { const q = await client.point.get(p.point).catch(() => undefined); return !q || q.ready || q.failed; }).catch(() => {}); await client.machine.stop(m, { force: true, wait: true }); await client.machine.remove(m, { disks: "all" }); };
+  const gone = async (m) => { machines.delete(m); await Promise.all(taken.get(m) ?? []); taken.delete(m); await client.machine.stop(m, { force: true, wait: true }); await client.machine.remove(m, { disks: "all" }); };
+  // A point can be removed once it is saved. Nobody waits for that.
+  const discard = async (frozen) => { if (frozen.spare) await client.disk.remove(frozen.spare).catch(() => {}); await frozen.saved; await client.point.remove(frozen.point).catch(() => {}); };
   function on(machine) {
     machines.add(machine);
     return {
@@ -51,7 +53,8 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
       async freeze() {
         const t = performance.now(), point = await client.machine.capture(machine, { name: "question" });
         const spare = await until(() => client.disk.copy(point.disks.boot ?? Object.values(point.disks)[0], {}).catch((e) => { if (e?.failure?.code !== "not-ready") throw e; }));
-        stats.frozen++; stats.captureMs.push(ms(t)); const frozen = { point, spare, from: machine }; points.add(frozen); return frozen;
+        stats.frozen++; stats.captureMs.push(ms(t)); const frozen = { point, spare, saved: until(async () => { const p = await client.point.get(point).catch(() => undefined); return !p || p.ready || p.failed; }, 60_000, 50).catch(() => {}) };
+        points.add(frozen); taken.set(machine, [...(taken.get(machine) ?? []), frozen.saved]); return frozen;
       },
       async answer(key, value) { await steady(() => client.machine.fs.write(machine, "/tc/answer.tmp", JSON.stringify({ key, value }))); await sh(machine, "mv /tc/answer.tmp /tc/answer.json; n=0; while [ -e /tc/answer.json ] && [ $n -lt 3000 ]; do n=$((n+1)); sleep .01; done; [ ! -e /tc/answer.json ] || { echo the answer was not taken >&2; exit 1; }"); },
       async events() { return (await sh(machine, "cat /tc/events.jsonl 2>/dev/null || true")).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)); },
@@ -64,12 +67,13 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
       stats.starts++; const t = performance.now();
       const ready = await warm(), machine = await make({ name: "tripwhen", from: await client.image.point(ready), devices: [net()] });
       const run = on(machine);
-      const tar = execFileSync("tar", ["-czf", "-", "-C", dirname(pkg.root), "project", "-C", dirname(GUEST), "guest"], { maxBuffer: 2 ** 30 });
-      await sh(machine, "mkdir -p /tc /home/dev"); await client.machine.fs.write(machine, "/tc/in.tgz", tar);
-      await sh(machine, "tar -xzf /tc/in.tgz -C / && rm /tc/in.tgz && : > /tc/empty && echo '{}' > /tc/answers.json");
-      for (const [file, body] of Object.entries(canaries.home)) { await sh(machine, `mkdir -p "/home/dev/${dirname(file)}"`); await client.machine.fs.write(machine, `/home/dev/${file}`, body); }
-      await client.machine.fs.write(machine, "/tc/canaries.json", JSON.stringify({ env: canaries.env, files: Object.keys(canaries.home).map((f) => `/home/dev/${f}`) }));
-      await client.machine.fs.write(machine, "/tc/plan.json", JSON.stringify({ ...pkg, canaries }));
+      // All of it in one piece: the package, our tools, the fake keys and what to do.
+      const top = mkdtempSync(join(tmpdir(), "into-")), put = (file, body) => { mkdirSync(dirname(join(top, file)), { recursive: true }); writeFileSync(join(top, file), body); };
+      for (const [file, body] of Object.entries(canaries.home)) put(`home/dev/${file}`, body);
+      put("tc/empty", ""); put("tc/answers.json", "{}"); put("tc/plan.json", JSON.stringify({ ...pkg, canaries }));
+      put("tc/canaries.json", JSON.stringify({ env: canaries.env, files: Object.keys(canaries.home).map((f) => `/home/dev/${f}`) }));
+      const tar = execFileSync("tar", ["--owner=0", "--group=0", "-cf", "-", "-C", top, "home", "tc", "-C", dirname(pkg.root), "project", "-C", dirname(GUEST), "guest"], { maxBuffer: 2 ** 31 }); rmSync(top, { recursive: true, force: true });
+      await client.machine.fs.write(machine, "/in.tar", tar); await sh(machine, "tar -xf /in.tar -C / --no-same-owner && rm /in.tar");
       await sh(machine, ": > /tc/go"); stats.beginMs.push(ms(t));
       return run;
     },
@@ -82,7 +86,7 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
       const held = JSON.parse(await sh(machine, "[ ! -e /tc/answer.json ] && cat /tc/ask.json || echo null")); if (held?.key !== key) throw new Error(`the copy is not at the question "${key}", but at "${held?.key}"`);
       await run.answer(key, value); stats.forkMs.push(ms(t)); return run;
     },
-    async forget(frozen) { points.delete(frozen); if (frozen.spare) await client.disk.remove(frozen.spare).catch(() => {}); await until(async () => { const p = await client.point.get(frozen.point).catch(() => undefined); return !p || p.ready || p.failed; }).catch(() => {}); await client.point.remove(frozen.point).catch(() => {}); },
-    async close() { await Promise.allSettled(leaving); for (const m of [...machines]) await gone(m).catch(() => {}); for (const p of points) { if (p.spare) await client.disk.remove(p.spare).catch(() => {}); await client.point.remove(p.point).catch(() => {}); } await client.network.remove(network).catch(() => {}); await client.close(); },
+    forget(frozen) { points.delete(frozen); leaving.push(discard(frozen)); },
+    async close() { await Promise.allSettled(leaving); await Promise.allSettled([...points].map(discard)); points.clear(); for (const m of [...machines]) await gone(m).catch(() => {}); await client.network.remove(network).catch(() => {}); await client.close(); },
   };
 }

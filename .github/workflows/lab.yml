@@ -12,5 +12,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: scripts/virtax-up.sh
-      - run: git diff --stat; node lab/again.mjs 25 core-js,chalk
-      - run: git checkout -q HEAD~1 -- guest/native/watch.c && node src/build.mjs && touch guest/native/watch.c && npm run -s build && echo "::notice title=Next::the watcher before the fix" && node lab/again.mjs 25 core-js
+      - run: |
+          (while :; do echo "$(date +%T) $(free -m | awk '/Mem/{print "used",$3,"free",$4,"avail",$7}') load $(cut -d' ' -f1 /proc/loadavg)"; sleep 2; done) > mem.log &
+          node lab/again.mjs 5 next,prisma
+      - if: always()
+        run: echo "::notice title=Memory::$(sort -t' ' -k7 -n mem.log | head -3 | tr '\n' ';') highest load $(awk '{print $NF}' mem.log | sort -n | tail -1)"; echo "::notice title=System::$(sudo journalctl --no-pager -u 'virtax-*' -p warning | tail -25 | cut -c1-220 | sed 's/%/%25/g' | tr '\n' '~' | sed 's/~/%0A/g')"; sudo dmesg | grep -iE "oom|killed" | tail -5
