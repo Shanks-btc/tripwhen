@@ -1,0 +1,10 @@
+name: guard-lab
+on: { push: { branches: [lab], paths: ['examples/shop/package-lock.json'] } }
+permissions: { contents: read }
+jobs:
+  tripwhen:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with: { folder: examples/shop }
