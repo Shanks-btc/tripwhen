@@ -86,6 +86,7 @@ export async function virtax(pkg, canaries, { limit = 60, image = "docker.io/lib
       const held = JSON.parse(await sh(machine, "[ ! -e /tc/answer.json ] && cat /tc/ask.json || echo null")); if (held?.key !== key) throw new Error(`the copy is not at the question "${key}", but at "${held?.key}"`);
       await run.answer(key, value); stats.forkMs.push(ms(t)); return run;
     },
+    broke: (e) => /broke before it answered|does not answer/.test(e?.message ?? ""),
     forget(frozen) { points.delete(frozen); leaving.push(discard(frozen)); },
     async close() { await Promise.allSettled(leaving); await Promise.allSettled([...points].map(discard)); points.clear(); for (const m of [...machines]) await gone(m).catch(() => {}); await client.network.remove(network).catch(() => {}); await client.close(); },
   };

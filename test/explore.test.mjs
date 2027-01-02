@@ -6,3 +6,7 @@ test("only moments that will be used are frozen, and the rest are counted as unt
   const b = noisy(500), r = await explore(b, { worlds: 10, values: {} }); assert.equal(r.worlds.length, 10); assert.ok(b.stats.frozen <= 9 + 10, `${b.stats.frozen} freezes`); assert.ok(r.untried > 400); assert.equal(r.complete, false);
 });
 test("a small package is searched in full", async () => { const r = await explore(noisy(3), { worlds: 24, values: {} }); assert.equal(r.worlds.length, 8); assert.equal(r.complete, true); });
+test("a world that loses its connection starts over once, and a second loss fails the scan", async () => {
+  for (const losses of [1, 2]) { const b = noisy(3), thaw = b.thaw; let left = losses; b.broke = (e) => e.message === "broke"; b.thaw = async (...a) => { if (left-- > 0) throw new Error("broke"); return thaw(...a); };
+    if (losses === 1) assert.equal((await explore(b, { worlds: 24, values: {} })).worlds.length, 8); else await assert.rejects(explore(b, { worlds: 24, values: {} }), /broke/); }
+});

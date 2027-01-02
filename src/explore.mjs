@@ -25,7 +25,7 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
     for (const frozen of [...held]) if (!needed.has(frozen)) { held.delete(frozen); await backend.forget?.(frozen); }
   };
 
-  async function world(next, n) {
+  async function world(next, n, again = false) {
     const keep = next?.keep ?? {}, answers = next?.frozen ? { ...next.answers, [next.key]: next.value } : {}, moments = new Map(next?.moments), guesses = [];
     const changed = next ? [...next.changed, { key: next.key, value: next.value, at: next.at, ...(next.saw && { saw: next.saw }) }] : [];
     const me = { n, moments, guesses, frozen: next?.frozen }; active.add(me);
@@ -50,10 +50,10 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
         if (event.type !== "ask") { end = event.type; break; }
         if (guesses.length) { events = await run.events(); learn(); }
         const { key, choices, at } = event.question; questions++;
-        const again = next && !next.frozen && key === next.key, now = again ? next.value : Object.hasOwn(keep, key) ? keep[key] : choices[0];
+        const fixed = next && !next.frozen && key === next.key, now = fixed ? next.value : Object.hasOwn(keep, key) ? keep[key] : choices[0];
         // A freeze is worth it only for a world that will still be reached: what waits already, and is no stranger, goes first.
         const left = over ? 0 : budget - launched, costs = [...waiting, ...guesses].map((w) => w.cost).sort((a, b) => a - b);
-        const rest = again ? [] : choices.filter((v) => v !== now && v !== choices[0]);
+        const rest = fixed ? [] : choices.filter((v) => v !== now && v !== choices[0]);
         const other = rest.map((value, i) => ({ value, cost: (next?.cost ?? 0) + weight(key) + i * 0.1 })).filter((o) => left > 0 && !(costs.length >= left && costs[left - 1] <= o.cost));
         passed += rest.length - other.length;
         const before = { answers: { ...answers }, changed: [...changed] };
@@ -61,7 +61,7 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
           const frozen = await run.freeze(answers); held.add(frozen); moments.set(key, { frozen, at, ...before });
           for (const { value, cost } of other) guesses.push({ frozen, key, value, at, ...before, moments: new Map(moments), cost, n: questions });
         } else if (!moments.has(key)) moments.set(key, { at, ...before });
-        if (now !== choices[0] && !again) changed.push({ key, value: now, at });
+        if (now !== choices[0] && !fixed) changed.push({ key, value: now, at });
         answers[key] = now; await run.answer(key, now);
       }
       events = await run.events(); await run.stop(); if (dropped()) return;
@@ -70,7 +70,12 @@ export async function explore(backend, { worlds: budget = 24, all = false, value
       worlds.push(done); log(done);
       if (done.verdict === "block" && !all) { over = true; for (const a of active) if (a !== me && a.n !== 1) a.run?.stop().catch(() => {}); return; }
       learn();
-    } catch (e) { if (!dropped()) { failure ??= e; over = true; } }
+    } catch (e) {
+      if (dropped()) return; me.run?.stop().catch(() => {});
+      // A connection that broke says nothing about the package. The world starts over once, from the same frozen moment.
+      if (!again && backend.broke?.(e)) return await world(next, n, true);
+      failure ??= e; over = true;
+    }
     finally { active.delete(me); if (!failure) await tidy(); wake(); }
   }
 
