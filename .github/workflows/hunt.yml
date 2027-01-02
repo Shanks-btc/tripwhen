@@ -1,0 +1,16 @@
+# New packages on npm, on live copies, in four parts.
+name: hunt
+on: { push: { paths: ['lab/hunt.mjs'] }, workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  hunt:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run -s build
+      - run: scripts/virtax-up.sh
+      - run: node lab/hunt.mjs ${{ matrix.part }}/4 60
